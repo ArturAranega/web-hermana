@@ -595,11 +595,11 @@
     const k = `${R.i}|${R.phase}|${R.set}|${R.side}`;
     if (R._tk !== k) { R._tk = k; R._t0 = Date.now(); }
     const bar = $('#tbar');
-    if (bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, left * 1000 / (R.endAt - R._t0 || 1)))})`;
+    if (bar?.style) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, left * 1000 / (R.endAt - R._t0 || 1)))})`;
     const sec = Math.ceil(left);
     if (sec !== R._lastBeep && sec <= 3 && sec > 0) {
       R._lastBeep = sec; beep(660, 0.08);
-      if (el) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
+      if (el?.classList) { el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse"); }
     }
     if (left <= 0) { R._lastBeep = null; timerEnd(); }
   }
