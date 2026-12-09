@@ -1,0 +1,14 @@
+{
+  "name": "Tu entreno",
+  "short_name": "Tu entreno",
+  "description": "Tu entrenadora personal en casa.",
+  "lang": "es",
+  "start_url": "./#/hoy",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF7F1",
+  "theme_color": "#FAF7F1",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
