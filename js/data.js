@@ -664,7 +664,7 @@ window.DATA = (() => {
     },
     {
       id: 'plancha', name: 'Plancha frontal', zones: ['core'], pattern: 'core-antiext',
-      equip: ['cuerpo'], level: 1, type: 'time', secs: 20, sets: 3, rest: 30,
+      equip: ['cuerpo'], level: 1, type: 'time', secs: 20, sets: 3, rest: 30, easier: 'dead-bug',
       why: 'Fortalece todo el core a la vez para que el tronco funcione como un bloque firme.',
       daily: 'Estabilidad al cargar, empujar o tirar.',
       steps: [

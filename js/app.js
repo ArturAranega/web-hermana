@@ -169,7 +169,7 @@
     renderNav(tab);
     app.innerHTML = v(arg);
     app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter');
-    if (!immersive) { window.scrollTo(0, 0); }
+    window.scrollTo(0, 0);
     const h = app.querySelector('h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
     if (r === 'sesion') startPlayer();
   }
@@ -188,7 +188,7 @@
          <li><strong>Cansancio sí, dolor no.</strong> Notar el músculo trabajando es normal. Un pinchazo o un dolor que va a más es una señal para parar ese ejercicio.</li>
          <li><strong>Técnica antes que peso.</strong> Siempre empieza ligera. Subir de peso es fácil; recuperarse de una mala postura, no.</li>
          <li><strong>Deja dos en la recámara.</strong> Termina cada serie cuando aún podrías hacer un par más bien hechas.</li>
-         <li><strong>Si el dolor baja por la pierna, hay hormigueo o pérdida de fuerza</strong>, no entrenes esa zona y consulta con un fisioterapeuta o con tu médico.</li>
+         <li><strong>Dolor que baja por la pierna, hormigueo o pérdida de fuerza.</strong> Si te pasa, no entrenes esa zona y consúltalo con un fisioterapeuta o con tu médico.</li>
        </ul>`,
       `<p class="eyebrow">Tu punto de partida</p>
        <h1 class="display">¿Con qué cuentas?</h1>
@@ -244,8 +244,9 @@
         <h2 class="h3 mt">¿Qué quieres trabajar?</h2>
         <div class="focus-grid" role="radiogroup" aria-label="Enfoque">
           ${Object.entries(FOCUS).map(([k, f]) => `<button role="radio" aria-checked="${pick.focus === k}" class="focus ${pick.focus === k ? 'on' : ''}" data-action="pickfocus" data-v="${k}">
-            <strong>${f.label}</strong><small>${f.desc}</small></button>`).join('')}
+            <strong>${f.label}</strong></button>`).join('')}
         </div>
+        <p class="focus-desc">${FOCUS[pick.focus].desc}</p>
         <p class="hint">${pick.focus === 'movilidad' && pick.minutes > 30 ? 'La movilidad suave dura unos 25–30 minutos: no hace falta más para que te siente bien.' : ds === null ? (S.history.length ? 'Aún no has hecho esta sesión.' : 'Para empezar, Cuerpo completo es la mejor opción.') : ds === 0 ? 'Ya la has hecho hoy.' : `La hiciste hace ${ds} ${ds === 1 ? 'día' : 'días'}.`}</p>
         <button class="btn primary lg block" data-action="build">Preparar mi rutina ${icon('chevron')}</button>
       </section>
@@ -285,7 +286,7 @@
         </section>`;
       }).join('')}
       <div class="sticky-cta">
-        <button class="btn ghost" data-action="rebuild">${icon('swap')} Otra combinación</button>
+        <button class="btn ghost nowrap" data-action="rebuild" aria-label="Generar otra combinación de ejercicios">${icon('swap')} Otra</button>
         <button class="btn primary lg" data-action="start">${icon('play')} Empezar</button>
       </div>`;
   }
@@ -298,7 +299,8 @@
   function exRow(it, idx, editable) {
     const ex = byId[it.id];
     const w = usesWeight(ex) && S.weights[ex.id] ? ` · ${S.weights[ex.id]} kg` : '';
-    const isNew = !S.seen[ex.id];
+    // "Nuevo" solo tiene sentido cuando ya hay ejercicios conocidos
+    const isNew = S.history.length > 0 && !S.seen[ex.id];
     return `<li class="ex-row">
       <a href="#/ejercicio/${ex.id}" class="ex-main">
         <span class="ex-name">${esc(ex.name)}${isNew ? '<span class="badge">Nuevo</span>' : ''}</span>
@@ -536,7 +538,7 @@
         <p class="eyebrow">Sesión completada</p>
         <h1 class="display">¡Hecho!</h1>
         <div class="fin-stats">
-          <div><strong>${mins}</strong><span>minutos</span></div>
+          <div><strong>${mins}</strong><span>${mins === 1 ? 'minuto' : 'minutos'}</span></div>
           <div><strong>${nDone}</strong><span>ejercicios</span></div>
           <div><strong>${S.history.length + 1}</strong><span>sesiones en total</span></div>
         </div>
@@ -708,6 +710,7 @@
   // ───────────────── Hoja inferior (sheet) ─────────────────
   const sheetEl = $('#sheet');
   function openSheet(html) {
+    toastEl.classList.remove('show');
     sheetEl.innerHTML = `<div class="sheet-backdrop" data-action="closesheet"></div><div class="sheet-panel" role="dialog" aria-modal="true">${html}</div>`;
     sheetEl.hidden = false;
     requestAnimationFrame(() => sheetEl.classList.add('open'));
@@ -747,7 +750,7 @@
     qp = qp || { days: [0, 2, 4], minutes: S.last.minutes || 30 };
     const names = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
     const mon = addDays(mondayOf(new Date()), weekOff * 7);
-    const future = [...qp.days].sort().filter(d => iso(addDays(mon, d)) >= today());
+    const future = [...qp.days].sort().filter(d => planable(iso(addDays(mon, d))));
     const n = future.length;
     const rot = autoFoci(n);
     openSheet(`<h2 class="h3">Planificar la semana</h2>
@@ -757,6 +760,8 @@
       ${n ? `<ul class="qp-preview">${future.map((d, i) => `<li><strong>${names[d]}</strong> ${FOCUS[rot[i]].label}</li>`).join('')}</ul>` : `<p class="muted">${qp.days.length ? 'Esos días ya han pasado esta semana.' : 'Elige al menos un día.'}</p>`}
       <div class="sheet-actions"><button class="btn ghost" data-action="closesheet">Cancelar</button><button class="btn primary" data-action="qpsave" ${n ? '' : 'disabled'}>Planificar ${weekOff === 0 ? 'esta semana' : 'la semana'}</button></div>`);
   }
+  // Se puede planificar a partir de hoy, salvo que hoy ya se haya entrenado
+  const planable = k => k > today() || (k === today() && !doneOn(k));
   function autoFoci(n) {
     return ({ 0: [], 1: ['completo'], 2: ['completo', 'completo'], 3: ['piernas', 'superior', 'core'], 4: ['piernas', 'superior', 'core', 'completo'], 5: ['piernas', 'superior', 'core', 'completo', 'movilidad'], 6: ['piernas', 'superior', 'core', 'completo', 'movilidad', 'completo'], 7: ['piernas', 'superior', 'core', 'movilidad', 'completo', 'movilidad', 'completo'] })[n];
   }
@@ -789,7 +794,7 @@
   // ───────────────── Acciones ─────────────────
   const A = {
     wnext() {
-      if (welcomeStep < 2) { welcomeStep++; app.innerHTML = vWelcome(); app.querySelector('h1')?.focus(); return; }
+      if (welcomeStep < 2) { welcomeStep++; app.classList.remove('enter'); void app.offsetWidth; app.innerHTML = vWelcome(); app.classList.add('enter'); app.querySelector('h1')?.focus(); return; }
       S.onboarded = true; save(); location.hash = '#/hoy';
     },
     wback() { welcomeStep = Math.max(0, welcomeStep - 1); app.innerHTML = vWelcome(); },
@@ -877,7 +882,7 @@
     qpmin(el) { qp.minutes = +el.dataset.v; quickPlanSheet(); },
     qpsave() {
       const mon = addDays(mondayOf(new Date()), weekOff * 7);
-      const keys = [...qp.days].sort().map(d => iso(addDays(mon, d))).filter(k => k >= today());
+      const keys = [...qp.days].sort().map(d => iso(addDays(mon, d))).filter(planable);
       if (!keys.length) { closeSheet(); toast('Esos días ya han pasado. Prueba con la semana que viene.'); return; }
       const rot = autoFoci(keys.length);
       const prev = {}; for (let i = 0; i < 7; i++) { const k = iso(addDays(mon, i)); if (k >= today()) { prev[k] = S.plan[k]; delete S.plan[k]; } }
@@ -933,7 +938,8 @@
     const y = window.scrollY;
     const [, r = 'hoy', arg] = location.hash.split('/');
     const views = { hoy: vHoy, rutina: vRutina, agenda: vAgenda, ejercicios: vEjercicios, progreso: vProgreso, ajustes: vAjustes, fin: vFin };
-    if (views[r]) { app.innerHTML = views[r](arg); window.scrollTo(0, y); }
+    // sin animación de entrada: es un cambio dentro de la misma pantalla
+    if (views[r]) { app.classList.remove('enter'); app.innerHTML = views[r](arg); window.scrollTo(0, y); }
   }
 
   // Delegación de eventos
