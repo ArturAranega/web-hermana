@@ -437,11 +437,12 @@ body.immersive .main { padding-bottom: var(--s5); max-width: 640px; }
   position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 16px); z-index: 60;
   display: flex; align-items: center; gap: var(--s3); padding: 10px 10px 10px 18px; min-height: 52px;
   background: var(--violet-950); color: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgba(30, 18, 56, .25);
-  transform: translate(-50%, 24px); opacity: 0; pointer-events: none; max-width: calc(100vw - 32px);
+  transform: translate(-50%, 24px); opacity: 0; pointer-events: none; width: max-content; max-width: min(520px, calc(100vw - 32px));
   transition: transform var(--t) var(--ease-out), opacity var(--t) var(--ease-out);
 }
 .toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
 .toast .btn.text { color: var(--violet-200); }
+.toast > span { flex: 1; }
 body.immersive .toast { bottom: calc(110px + var(--safe-b)); }
 @media (min-width: 900px) { .toast { bottom: 24px; } }
 
@@ -453,28 +454,31 @@ body.immersive .toast { bottom: calc(110px + var(--safe-b)); }
 /* ───────── Figuras animadas ───────── */
 .fig { background: var(--violet-50); border-radius: var(--r); aspect-ratio: 200 / 128; overflow: hidden; }
 .fig svg { width: 100%; height: 100%; display: block; }
-.fig line, .fig path { stroke-linecap: round; stroke-linejoin: round; fill: none; }
-.f-floor { stroke: var(--line-2); stroke-width: 1.5; }
-.f-near { stroke: var(--violet-800); stroke-width: 5.5; }
-.f-far { stroke: var(--violet-200); stroke-width: 5.5; }
-.f-foot { stroke-width: 4.5; }
+.fig line, .fig path { stroke-linecap: round; stroke-linejoin: round; fill: none; vector-effect: non-scaling-stroke; }
+.f-floor { stroke: var(--line-2); stroke-width: 2px; }
+.f-near { stroke: var(--violet-800); stroke-width: 8px; }
+.f-far { stroke: var(--violet-200); stroke-width: 8px; }
+.f-foot { stroke-width: 6.5px; }
+.fig-thumb .f-near, .fig-thumb .f-far { stroke-width: 2.6px; }
+.fig-thumb .f-foot { stroke-width: 2.2px; }
+.fig-thumb .f-band, .fig-thumb .f-floor { stroke-width: 1px; }
 .f-head { fill: var(--violet-800); }
 .f-furn { fill: var(--paper); stroke: var(--line-2); stroke-width: 1.5; }
-.f-furn-l { stroke: var(--line-2); stroke-width: 3; }
+.f-furn-l { stroke: var(--line-2); stroke-width: 4px; }
 .f-door { fill: #E9E2F6; }
 .f-anchor { fill: var(--apricot); }
-.f-band { stroke: var(--apricot); stroke-width: 2.2; }
-.f-mini { stroke: var(--apricot); stroke-width: 4; }
+.f-band { stroke: var(--apricot); stroke-width: 3px; }
+.f-mini { stroke: var(--apricot); stroke-width: 6px; }
 .f-mini-r { fill: none; stroke: var(--apricot); stroke-width: 2.5; }
-.f-db-bar { stroke: #3a3347; stroke-width: 2.5; }
+.f-db-bar { stroke: #3a3347; stroke-width: 4px; }
 .f-db { fill: #3a3347; }
 .f-weight { fill: var(--apricot); }
-.player .fig { max-width: 420px; margin: var(--s4) auto 0; }
+.player .fig { max-width: 340px; margin: var(--s4) auto 0; }
 .ex-main:has(.fig-thumb) { display: flex; align-items: center; gap: var(--s3); }
 .ex-txt { display: grid; min-width: 0; }
 .fig-thumb { flex: none; width: 64px; aspect-ratio: 200 / 128; background: var(--violet-50); border-radius: 10px; overflow: hidden; }
 .fig-thumb svg { width: 100%; height: 100%; display: block; }
-.fig-thumb line, .fig-thumb path { stroke-linecap: round; fill: none; }
+.fig-thumb line, .fig-thumb path { stroke-linecap: round; fill: none; vector-effect: non-scaling-stroke; }
 
 /* ───────── Vídeo ───────── */
 .detail-media { display: grid; gap: var(--s3); margin-top: var(--s4); }

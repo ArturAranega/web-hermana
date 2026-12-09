@@ -11,7 +11,7 @@ window.FIG = (() => {
 
   // Posturas de base reutilizables
   const STAND = { t: 0, ua: 180, fa: 180, th: 180, sh: 180 };
-  const QUAD = { t: 66, ua: 180, fa: 180, th: 180, sh: 270 };
+  const QUAD = { t: 66, ua: 180, fa: 180, th: 180, sh: 270, ft: 270, ff: 270 };
   const SUPINE = { t: 270, ua: 95, fa: 90, th: 40, sh: 160 };
   const on = (base, extra) => Object.assign({}, base, extra);
 
@@ -331,7 +331,7 @@ window.FIG = (() => {
   function draw(def, p) {
     const J = solve(p, p.anchor || def.anchor);
     const props = def.props || [];
-    let back = `<line class="f-floor" x1="6" y1="${FLOOR}" x2="194" y2="${FLOOR}"/>`;
+    let back = `<line class="f-floor" x1="-60" y1="${FLOOR}" x2="260" y2="${FLOOR}"/>`;
     let front = '';
     for (const pr of props) {
       if (pr.type === 'box') back += `<rect class="f-furn" x="${pr.x}" y="${pr.y}" width="${pr.w}" height="${pr.h}" rx="3"/>`;
@@ -381,8 +381,27 @@ window.FIG = (() => {
     }
     raf = live.size ? requestAnimationFrame(loop) : null;
   }
+  // Encuadre: ajusta la vista a lo que ocupa el movimiento (cuerpo y material), con el suelo abajo
+  const boxes = {};
+  function fit(id) {
+    if (boxes[id]) return boxes[id];
+    const def = P[id]; const pts = [];
+    for (const k of [0, 0.5, 1]) { const J = solve(mix(def.a, def.b, k), def.anchor); for (const n in J) pts.push(J[n]); }
+    for (const pr of def.props || []) {
+      if (pr.type === 'box' || pr.type === 'chair') { pts.push([pr.x, pr.y - (pr.back ? 34 : 0)], [pr.x + pr.w, pr.y]); }
+      if (pr.type === 'band' && pr.to) pts.push(pr.to);
+      if (pr.type === 'door' || pr.type === 'frame' || pr.type === 'wall') pts.push([pr.x, pr.y || 40]);
+    }
+    let x0 = Math.min(...pts.map(p => p[0])) - 10, x1 = Math.max(...pts.map(p => p[0])) + 10;
+    let y0 = Math.min(...pts.map(p => p[1])) - 12; const y1 = FLOOR + 6;
+    let w = Math.max(x1 - x0, 140), h = y1 - y0;
+    if (w / h < 200 / 128) w = h * 200 / 128; else h = w * 128 / 200;
+    const cx = (x0 + x1) / 2;
+    const vb = [cx - w / 2, y1 - h, w, h].map(v => +v.toFixed(1));
+    return (boxes[id] = vb.join(' '));
+  }
   function svg(id, label) {
-    return P[id] ? `<div class="fig" data-fig="${id}" role="img" aria-label="${label || 'Animación del ejercicio'}"><svg viewBox="0 0 200 128" aria-hidden="true"><g></g></svg></div>` : '';
+    return P[id] ? `<div class="fig" data-fig="${id}" role="img" aria-label="${label || 'Animación del ejercicio'}"><svg viewBox="${fit(id)}" aria-hidden="true"><g></g></svg></div>` : '';
   }
   function mount(root) {
     root.querySelectorAll('.fig[data-fig]').forEach((el, i) => {
@@ -396,7 +415,7 @@ window.FIG = (() => {
   // Miniatura fija (postura final), para listas
   function thumb(id) {
     const def = P[id]; if (!def) return '';
-    return `<span class="fig-thumb" aria-hidden="true"><svg viewBox="0 0 200 128"><g>${draw(def, def.b)}</g></svg></span>`;
+    return `<span class="fig-thumb" aria-hidden="true"><svg viewBox="${fit(id)}"><g>${draw(def, def.b)}</g></svg></span>`;
   }
   return { svg, mount, thumb, has: id => !!P[id], P, draw };
 })();
