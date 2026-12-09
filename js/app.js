@@ -14,6 +14,7 @@
     seen: {}, weights: {}, plan: {}, history: [],
     last: { focus: null, minutes: 30 },
     draft: null, run: null,
+    stats: {}, program: null, saved: [], giftSeen: false, installHint: true,
   };
   let S = load();
   function load() {
@@ -41,6 +42,18 @@
   const usesWeight = ex => ex.weighted && [...ex.equip, ...(ex.opt || [])].some(e => (e === 'mancuernas' || e === 'tobilleras') && S.equip[e]);
   const weightLabel = ex => (ex.equip.includes('mancuernas') || (ex.opt || []).includes('mancuernas')) && S.equip.mancuernas ? 'kg por mancuerna' : 'kg por tobillera';
   const doneOn = date => S.history.some(h => h.date.slice(0, 10) === date);
+  const focusOf = k => FOCUS[k] || FOCUS.completo;
+  const VIDEOS = window.VIDEOS || {};
+  const FIG = window.FIG || { svg: () => '', thumb: () => '', mount() { } };
+  const ytId = url => (String(url || '').match(/(?:v=|shorts\/|youtu\.be\/)([\w-]{11})/) || [])[1];
+  const videoOf = ex => {
+    const v = VIDEOS[ex.id];
+    return v && ytId(v.url) ? { id: ytId(v.url), url: v.url, channel: v.channel, title: v.title, lang: v.lang }
+      : { id: null, url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.video) };
+  };
+  const standalone = () => !!window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone === true;
+  // Pide al navegador que no borre los datos por falta de espacio
+  try { navigator.storage?.persist?.(); } catch { }
 
   // ───────────────── Iconos ─────────────────
   const I = {
@@ -67,6 +80,9 @@
     chevron: '<path d="m9 6 6 6-6 6"/>',
     spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
     heart: '<path d="M12 20s-7-4.5-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   };
   const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
@@ -81,10 +97,61 @@
   }
   const estTotal = items => items.reduce((a, it) => a + estItem(it), 0);
 
+  // ───────────────── Programa de 8 semanas ─────────────────
+  const PHASES = [
+    { weeks: [1, 2], key: 'aprender', label: 'Aprender', sets: 2, lvl: 0, desc: 'Semanas para aprender la técnica y las sensaciones. Pesos ligeros y sin prisa.' },
+    { weeks: [3, 4, 5], key: 'construir', label: 'Construir', sets: 3, lvl: 0, desc: 'Más series y, cuando algo te resulte fácil, un poco más de peso.' },
+    { weeks: [6], key: 'descarga', label: 'Semana suave', sets: 2, lvl: 0, desc: 'El cuerpo se hace fuerte cuando descansa: esta semana bajamos un poco el volumen.' },
+    { weeks: [7, 8], key: 'afianzar', label: 'Afianzar', sets: 3, lvl: 1, desc: 'Pruebas versiones un poco más exigentes de lo que ya dominas.' },
+  ];
+  function programWeek() {
+    if (!S.program) return null;
+    const w = Math.floor((mondayOf(new Date()) - mondayOf(parseISO(S.program.start))) / (7 * 864e5)) + 1;
+    return w;
+  }
+  function phaseNow() {
+    const w = programWeek();
+    if (!w || w < 1 || w > 8) return null;
+    return { week: w, ...PHASES.find(p => p.weeks.includes(w)) };
+  }
+
+  // ───────────────── Adaptación ─────────────────
+  const daysAgo = isoDate => Math.round((parseISO(today()) - parseISO(isoDate.slice(0, 10))) / 864e5);
+  const st = id => S.stats[id] || { n: 0 };
+  // Molestia en un ejercicio en los últimos 21 días: se aparta de las rutinas
+  const painRecent = id => st(id).painAt && daysAgo(st(id).painAt) <= 21;
+  // Dominado: hecho al menos 5 veces, sin molestias recientes
+  const mastered = id => st(id).n >= 5 && !painRecent(id);
+  function backFlag() {
+    const h = S.history[S.history.length - 1];
+    return h && h.back === 'molestia' && daysAgo(h.date) <= 7 ? h : null;
+  }
+  // Se desbloquea al dominar su versión más fácil
+  const prereqMastered = e => (e.easier && mastered(e.easier)) || EX.some(x => x.harder === e.id && mastered(x.id));
+  // Doble progresión: si las dos últimas veces con este peso fueron llevaderas, toca subir
+  function weightAdvice(ex) {
+    const s = st(ex.id); const w = S.weights[ex.id];
+    if (!w || !s.log || !s.log.length) return null;
+    const same = s.log.filter(l => l.w === w).slice(-2);
+    if (same.length >= 2 && same.every(l => l.e && l.e <= 3)) {
+      const nw = +(w + (w < 4 ? 0.5 : w < 10 ? 1 : 2)).toFixed(1);
+      return { up: nw, txt: `Las dos últimas veces con ${w} kg te resultó llevadero. Hoy prueba con ${nw} kg.` };
+    }
+    const last = s.log[s.log.length - 1];
+    if (last.e === 5) return { txt: `La última vez fue durísimo: quédate en ${w} kg o baja un poco.` };
+    return null;
+  }
+  function userLevel(gentle) {
+    if (gentle || backFlag()) return 1;
+    const ph = phaseNow();
+    return Math.min(3, S.level + (ph ? ph.lvl : 0));
+  }
+
   function makeItem(id, block, minutes, gentle) {
     const ex = byId[id];
     // Con poco tiempo, 2 series bien hechas por ejercicio dan más variedad que 3 de pocos ejercicios.
-    const cap = gentle || minutes <= 30 ? 2 : 3;
+    const ph = phaseNow();
+    const cap = gentle || minutes <= 30 ? 2 : ph ? ph.sets : 3;
     return {
       id, block,
       sets: block === 'main' ? Math.min(ex.sets, cap) : 1,
@@ -98,15 +165,21 @@
   }
 
   function candidates(pattern, used, gentle) {
-    const lvl = gentle ? 1 : S.level;
+    const lvl = userLevel(gentle);
     const recent = recentIds();
-    return EX.filter(e => e.pattern === pattern && hasEquip(e) && e.level <= lvl && !used.has(e.id))
-      .map(e => ({ e, score: Math.random() + (recent.has(e.id) ? -0.6 : 0) + (e.level === lvl ? 0.35 : 0) }))
+    // Un ejercicio un nivel por encima se desbloquea cuando dominas su versión fácil
+    const allowed = e => e.level <= lvl || (!gentle && !backFlag() && e.level <= lvl + 1 && prereqMastered(e));
+    return EX.filter(e => e.pattern === pattern && hasEquip(e) && allowed(e) && !used.has(e.id) && !painRecent(e.id))
+      .map(e => ({
+        e, score: Math.random() + (recent.has(e.id) ? -0.6 : 0) + (e.level === lvl ? 0.35 : 0) +
+          (prereqMastered(e) && !mastered(e.id) ? 0.5 : 0) +
+          (mastered(e.id) && e.harder && byId[e.harder] && hasEquip(byId[e.harder]) && allowed(byId[e.harder]) ? -0.3 : 0),
+      }))
       .sort((a, b) => b.score - a.score).map(x => x.e);
   }
 
   function buildRoutine(focusKey, minutes) {
-    const F = FOCUS[focusKey]; const gentle = !!F.gentle;
+    const F = focusOf(focusKey); const gentle = !!F.gentle;
     const used = new Set();
     // Calentamiento
     let warmIds = WARMUP.filter(w => (!w.focus || w.focus.includes(focusKey)) && hasEquip(byId[w.id]));
@@ -134,6 +207,7 @@
   }
 
   function suggestFocus() {
+    if (backFlag()) return 'movilidad';
     if (S.plan[today()] && !doneOn(today())) return S.plan[today()].focus;
     const keys = ['completo', 'piernas', 'superior', 'core'];
     if (!S.history.length) return 'completo';
@@ -160,14 +234,16 @@
     releaseWake();
     closeSheet(true);
     const [, r = 'hoy', arg] = location.hash.split('/');
+    if (r === 'compartida' && arg) { try { sessionStorage.setItem('entreno.share', arg); } catch { } }
     if (!S.onboarded && r !== 'bienvenida') { location.replace('#/bienvenida'); return; }
-    const views = { bienvenida: vWelcome, hoy: vHoy, rutina: vRutina, antes: vAntes, sesion: vSesion, fin: vFin, agenda: vAgenda, ejercicios: vEjercicios, ejercicio: vEjercicio, progreso: vProgreso, ajustes: vAjustes };
+    const views = { bienvenida: vWelcome, hoy: vHoy, rutina: vRutina, antes: vAntes, sesion: vSesion, fin: vFin, agenda: vAgenda, ejercicios: vEjercicios, ejercicio: vEjercicio, progreso: vProgreso, ajustes: vAjustes, compartida: vCompartida };
     const v = views[r] || vHoy;
     const immersive = ['bienvenida', 'sesion', 'antes', 'fin'].includes(r);
     document.body.classList.toggle('immersive', immersive);
-    const tab = r === 'ejercicio' ? 'ejercicios' : r === 'rutina' ? 'hoy' : r;
+    const tab = r === 'ejercicio' ? 'ejercicios' : r === 'rutina' || r === 'compartida' ? 'hoy' : r;
     renderNav(tab);
     app.innerHTML = v(arg);
+    FIG.mount(app);
     app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter');
     window.scrollTo(0, 0);
     const h = app.querySelector('h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
@@ -176,8 +252,12 @@
 
   // ───────────────── Vistas ─────────────────
   let welcomeStep = 0;
-  function vWelcome() {
-    const steps = [
+  function welcomeSteps() {
+    const G = window.GIFT || {};
+    const gift = G.message ? [`<div class="gift-card"><p class="eyebrow">${esc(G.to ? 'Para ' + G.to : 'Para ti')}</p>
+       <p class="gift-msg">${esc(G.message).split('\n').join('<br>')}</p>
+       ${G.from ? `<p class="gift-from">${esc(G.from)}</p>` : ''}</div>`] : [];
+    return [...gift,
       `<div class="welcome-art" aria-hidden="true"><span></span><span></span><span></span></div>
        <p class="eyebrow">Un regalo para ti</p>
        <h1 class="display">Tu entrenadora personal, en casa.</h1>
@@ -197,12 +277,15 @@
        <h2 class="h3 mt">¿Cuánta experiencia tienes?</h2>
        <div class="radio-cards">${levelCards()}</div>`,
     ];
+  }
+  function vWelcome() {
+    const steps = welcomeSteps(); const n = steps.length;
     return `<section class="welcome">
-      <div class="dots" aria-label="Paso ${welcomeStep + 1} de 3">${[0, 1, 2].map(i => `<span class="${i === welcomeStep ? 'on' : ''}"></span>`).join('')}</div>
+      <div class="dots" aria-label="Paso ${welcomeStep + 1} de ${n}">${steps.map((_, i) => `<span class="${i === welcomeStep ? 'on' : ''}"></span>`).join('')}</div>
       <div class="welcome-body">${steps[welcomeStep]}</div>
       <div class="welcome-actions">
         ${welcomeStep > 0 ? `<button class="btn ghost" data-action="wback">Atrás</button>` : '<span></span>'}
-        <button class="btn primary lg" data-action="wnext">${welcomeStep < 2 ? 'Siguiente' : 'Empezar'}</button>
+        <button class="btn primary lg" data-action="wnext">${welcomeStep < n - 1 ? (welcomeStep === 0 && window.GIFT?.message ? 'Abrir mi regalo' : 'Siguiente') : 'Empezar'}</button>
       </div>
     </section>`;
   }
@@ -234,7 +317,9 @@
       </header>
       ${S.run ? `<a class="resume card" href="#/sesion">${icon('play')}<span><strong>Tienes una sesión a medias</strong><small>Toca para continuar donde lo dejaste</small></span>${icon('chevron')}</a>` : ''}
       ${done ? `<div class="card done-card">${icon('check')}<p>Sesión completada. Si te apetece algo suave, una sesión de movilidad nunca sobra.</p></div>` : ''}
-      ${planned && !done ? `<p class="plan-note">${icon('agenda')} En tu agenda: <strong>${FOCUS[planned.focus].label}</strong> · ${planned.minutes} min</p>` : ''}
+      ${planned && !done ? `<p class="plan-note">${icon('agenda')} En tu agenda: <strong>${focusOf(planned.focus).label}</strong> · ${planned.minutes} min</p>` : ''}
+      ${phaseNow() ? `<a class="phase-pill" href="#/agenda">${icon('spark')}<span>Tu plan · semana ${phaseNow().week} de 8 · <strong>${phaseNow().label}</strong></span>${icon('chevron')}</a>` : ''}
+      ${backFlag() ? `<div class="card tip warn">${icon('heart')}<p><strong>La última vez notaste molestias en la espalda.</strong> Hoy te proponemos algo suave y dejamos fuera los ejercicios que te molestaron. Si la molestia sigue o va a más, consúltalo con un fisioterapeuta.</p></div>` : ''}
 
       <section class="builder card" aria-labelledby="b-time">
         <h2 id="b-time" class="h3">¿Cuánto tiempo tienes?</h2>
@@ -246,11 +331,15 @@
           ${Object.entries(FOCUS).map(([k, f]) => `<button role="radio" aria-checked="${pick.focus === k}" class="focus ${pick.focus === k ? 'on' : ''}" data-action="pickfocus" data-v="${k}">
             <strong>${f.label}</strong></button>`).join('')}
         </div>
-        <p class="focus-desc">${FOCUS[pick.focus].desc}</p>
+        <p class="focus-desc">${focusOf(pick.focus).desc}</p>
         <p class="hint">${pick.focus === 'movilidad' && pick.minutes > 30 ? 'La movilidad suave dura unos 25–30 minutos: no hace falta más para que te siente bien.' : ds === null ? (S.history.length ? 'Aún no has hecho esta sesión.' : 'Para empezar, Cuerpo completo es la mejor opción.') : ds === 0 ? 'Ya la has hecho hoy.' : `La hiciste hace ${ds} ${ds === 1 ? 'día' : 'días'}.`}</p>
         <button class="btn primary lg block" data-action="build">Preparar mi rutina ${icon('chevron')}</button>
       </section>
 
+      ${S.saved.length ? `<section class="saved card"><h2 class="h3">Tus rutinas guardadas</h2><ul>${S.saved.map((r, i) => `<li>
+          <button class="saved-item" data-action="loadsaved" data-i="${i}"><span><strong>${esc(r.name)}</strong><small>${focusOf(r.focus).label} · ${r.items.length} ejercicios</small></span>${icon('chevron')}</button>
+          <button class="icon-btn sm" data-action="delsaved" data-i="${i}" aria-label="Borrar ${esc(r.name)}">${icon('trash')}</button></li>`).join('')}</ul></section>` : ''}
+      ${S.installHint && !standalone() && S.history.length >= 1 ? `<div class="card tip install">${icon('info')}<p><strong>Ponla en tu pantalla de inicio.</strong> Se abrirá como una app y tus datos estarán más seguros. <a href="#/ajustes">Cómo hacerlo</a></p><button class="icon-btn sm" data-action="hideinstall" aria-label="Ocultar aviso">${icon('close')}</button></div>` : ''}
       <section class="mini-stats">
         <div><strong>${weekCount}</strong><span>sesiones esta semana${plannedWeek ? ` de ${plannedWeek} planificadas` : ''}</span></div>
         <div><strong>${S.history.length}</strong><span>sesiones en total</span></div>
@@ -262,7 +351,7 @@
   function vRutina() {
     const R = S.draft;
     if (!R) return vHoy();
-    const F = FOCUS[R.focus];
+    const F = focusOf(R.focus);
     const total = Math.round(estTotal(R.items) / 60);
     const zones = {};
     R.items.filter(i => i.block === 'main').forEach(i => byId[i.id].zones.forEach(z => zones[z] = (zones[z] || 0) + 1));
@@ -271,8 +360,12 @@
       ['cool', 'Vuelta a la calma', 'Estiras, sueltas tensión y bajas pulsaciones.']];
     return `<header class="page-head row">
         <a href="#/hoy" class="icon-btn" aria-label="Volver">${icon('back')}</a>
-        <div><p class="eyebrow">${R.minutes} min · unos ${total} min estimados</p><h1>${F.label}</h1></div>
+        <div><p class="eyebrow">${R.minutes} min · unos ${total} min estimados</p><h1>${R.name ? esc(R.name) : F.label}</h1></div>
       </header>
+      <div class="btn-row tight">
+        <button class="btn text" data-action="saveroutine">${icon('heart')} Guardar</button>
+        <button class="btn text" data-action="share">${icon('share')} Compartir</button>
+      </div>
       <div class="goal card">
         <p>${F.goal}</p>
         <div class="chips">${Object.entries(zones).sort((a, b) => b[1] - a[1]).map(([z]) => `<span class="chip">${ZONES[z]}</span>`).join('')}</div>
@@ -303,8 +396,9 @@
     const isNew = S.history.length > 0 && !S.seen[ex.id];
     return `<li class="ex-row">
       <a href="#/ejercicio/${ex.id}" class="ex-main">
-        <span class="ex-name">${esc(ex.name)}${isNew ? '<span class="badge">Nuevo</span>' : ''}</span>
-        <span class="ex-meta">${presc(it)}${w}</span>
+        ${FIG.thumb(ex.id)}
+        <span class="ex-txt"><span class="ex-name">${esc(ex.name)}${isNew ? '<span class="badge">Nuevo</span>' : ''}</span>
+        <span class="ex-meta">${presc(it)}${w}</span></span>
       </a>
       ${editable ? `<div class="ex-tools">
         <button class="icon-btn sm" data-action="swap" data-i="${idx}" aria-label="Cambiar ${esc(ex.name)} por otro ejercicio">${icon('swap')}</button>
@@ -402,6 +496,7 @@
         <p class="eyebrow">${blockName}</p>
         <h1 class="p-title">${esc(ex.name)}</h1>
         <div class="p-zones">${ex.zones.map(z => `<span class="chip sm">${ZONES[z]}</span>`).join('')}</div>
+        ${R.phase !== 'rest' ? FIG.svg(ex.id, 'Animación de ' + ex.name) : ''}
         ${center}
         ${R.phase !== 'rest' ? expl : ''}
       </div>
@@ -409,10 +504,11 @@
         ${primary}
         ${R.phase !== 'rest' ? `<div class="p-sec">
           <button class="btn text" data-action="pain">${icon('alert')} Me molesta</button>
-          <a class="btn text" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.video)}" target="_blank" rel="noopener">${icon('video')} Ver vídeo</a>
+          <button class="btn text" data-action="video" data-id="${ex.id}">${icon('video')} Ver vídeo</button>
           <button class="btn text" data-action="skipex">${icon('skip')} Saltar</button>
         </div>` : ''}
       </footer>`;
+    FIG.mount(P);
   }
 
   function weightStepper(ex) {
@@ -426,12 +522,29 @@
         <button class="icon-btn sm" data-action="w+" aria-label="Más peso">${icon('plus')}</button>
       </div>
       <span class="w-unit">${weightLabel(ex)}</span>
-      <p class="w-hint">${hist ? `La última vez: ${hist} kg. Si te sobraron más de 2 repeticiones, prueba a subir un poco.` : 'Elige un peso con el que las 2 últimas repeticiones cuesten, pero salgan bien.'}</p>
+      <p class="w-hint">${weightAdvice(ex)?.txt || (hist ? `La última vez: ${hist} kg. Si te sobraron más de 2 repeticiones, prueba a subir un poco.` : 'Elige un peso con el que las 2 últimas repeticiones cuesten, pero salgan bien.')}</p>
+      ${weightAdvice(ex)?.up ? `<button class="btn text sm" data-action="wset" data-v="${weightAdvice(ex).up}">Usar ${weightAdvice(ex).up} kg</button>` : ''}
     </div>`;
   }
   function lastWeight(id) {
     for (let i = S.history.length - 1; i >= 0; i--) { const w = S.history[i].weights?.[id]; if (w) return w; }
     return null;
+  }
+
+  // El vídeo solo se carga al pulsar (más rápido y sin cookies de YouTube hasta entonces)
+  function videoBox(ex) {
+    const v = videoOf(ex);
+    if (!v.id) return `<a class="btn secondary block" href="${v.url}" target="_blank" rel="noopener">${icon('video')} Buscar vídeos de la técnica</a>`;
+    return `<div class="video" data-yt="${v.id}">
+      <button class="video-poster" data-action="playvideo" aria-label="Reproducir vídeo de ${esc(ex.name)}">
+        <img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy"><span class="play">${icon('play')}</span>
+      </button>
+      <p class="video-cap">Vídeo de <strong>${esc(v.channel || 'YouTube')}</strong>${v.lang && v.lang !== 'es' ? ' · en inglés' : ''} · <a href="${v.url}" target="_blank" rel="noopener">Abrir en YouTube</a></p>
+    </div>`;
+  }
+  function playVideo(box) {
+    const id = box.dataset.yt;
+    box.querySelector('.video-poster').outerHTML = `<div class="video-frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="Vídeo del ejercicio" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
   }
 
   function explainFull(ex) {
@@ -524,11 +637,11 @@
     if (!R) return vHoy();
     const mins = Math.max(1, Math.round((R.finishedAt - R.startedAt) / 60000));
     const nDone = R.done.length;
-    const F = FOCUS[R.routine.focus];
+    const F = focusOf(R.routine.focus);
     const efforts = [[1, 'Muy fácil'], [2, 'Fácil'], [3, 'Justo'], [4, 'Duro'], [5, 'Durísimo']];
     const backs = [['nada', 'Nada'], ['leve', 'Algo leve'], ['molestia', 'Molestias']];
     let advice = '';
-    if (fb.back === 'molestia') advice = 'Gracias por decirlo. La próxima vez elige <strong>Movilidad suave</strong> o <strong>Core y espalda sana</strong> y usa el botón "Me molesta" en el ejercicio que te dé guerra. Si las molestias se repiten o van a más, consúltalo con un fisioterapeuta antes de seguir.';
+    if (fb.back === 'molestia') advice = 'Gracias por decirlo. Durante unos días te propondremos sesiones más suaves y apartaremos los ejercicios que te hayan molestado. Si las molestias se repiten o van a más, consúltalo con un fisioterapeuta antes de seguir.';
     else if (fb.effort && fb.effort <= 2) advice = 'Te ha sobrado energía: la próxima vez sube un poco el peso o haz las repeticiones del rango alto.';
     else if (fb.effort === 5) advice = 'Ha sido muy duro. La próxima vez baja un poco el peso o elige menos tiempo: progresar no es sufrir.';
     else if (fb.effort) advice = 'Así es justo como tiene que ser. Mantén este nivel y sube poco a poco.';
@@ -565,6 +678,7 @@
         <h1>Organiza tu semana</h1>
         <p class="lead small">Toca un día para planificar una sesión. ¿No te has organizado? No pasa nada: desde <a href="#/hoy">Hoy</a> puedes entrenar cuando quieras.</p>
       </header>
+      ${programCard()}
       <div class="week-nav">
         <button class="icon-btn" data-action="wprev" aria-label="Semana anterior">${icon('back')}</button>
         <strong>${label}</strong>
@@ -577,8 +691,8 @@
           return `<li><button class="day ${k === t ? 'today' : ''} ${past ? 'past' : ''}" data-action="day" data-d="${k}">
             <span class="d-name">${DAYS_S[d.getDay()]}<strong>${d.getDate()}</strong></span>
             <span class="d-body">
-              ${done.length ? done.map(h => `<span class="d-done">${icon('check')} ${FOCUS[h.focus]?.label || 'Sesión'} · ${Math.round(h.duration / 60)} min</span>`).join('') : ''}
-              ${p && !done.length ? `<span class="d-plan">${FOCUS[p.focus].label} · ${p.minutes} min</span>` : ''}
+              ${done.length ? done.map(h => `<span class="d-done">${icon('check')} ${focusOf(h.focus).label} · ${Math.round(h.duration / 60)} min</span>`).join('') : ''}
+              ${p && !done.length ? `<span class="d-plan">${focusOf(p.focus).label} · ${p.minutes} min</span>` : ''}
               ${!p && !done.length ? `<span class="d-empty">${past ? 'Descanso' : 'Libre'}</span>` : ''}
             </span>
             ${icon('chevron')}
@@ -587,6 +701,68 @@
       </ul>
       <button class="btn secondary block" data-action="quickplan">${icon('spark')} Planificar la semana de golpe</button>
       <div class="card tip mt">${icon('info')}<p><strong>¿Cuántos días?</strong> Con 2 sesiones de cuerpo completo a la semana ya notarás cambios en un mes. 3 es ideal. Lo importante es que sea algo que puedas mantener.</p></div>`;
+  }
+
+  function programCard() {
+    if (!S.program) return `<section class="card program-cta">
+        <p class="eyebrow">Mi plan</p>
+        <h2 class="h3">Un plan de 8 semanas, paso a paso</h2>
+        <p class="muted">Tú eliges qué días entrenas; nosotros lo organizamos: dos semanas para aprender la técnica, tres para ganar fuerza, una semana suave para recuperar y dos para afianzar.</p>
+        <button class="btn primary" data-action="progsheet">${icon('spark')} Empezar mi plan</button>
+      </section>`;
+    const w = programWeek();
+    const done = S.history.filter(h => h.date.slice(0, 10) >= S.program.start).length;
+    const total = S.program.days.length * 8;
+    if (w > 8) return `<section class="card program">
+        <p class="eyebrow">Mi plan</p><h2 class="h3">¡Plan completado!</h2>
+        <p>Has hecho ${done} sesiones en 8 semanas. Eso ya es un hábito. ¿Empezamos otro un poco más exigente?</p>
+        <div class="btn-row"><button class="btn primary" data-action="progrestart">${icon('spark')} Nuevo plan</button></div>
+      </section>`;
+    const ph = phaseNow() || { ...PHASES[0], week: 1 };
+    return `<section class="card program">
+        <div class="prog-head">
+          <div><p class="eyebrow">Mi plan · semana ${ph.week} de 8</p><h2 class="h3">${ph.label}</h2></div>
+          <span class="prog-n"><strong>${done}</strong> de ${total}<small>sesiones</small></span>
+        </div>
+        <div class="prog-weeks" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => `<span class="${i < ph.week ? 'past' : i === ph.week ? 'cur' : ''} ${PHASES.find(p => p.weeks.includes(i)).key}"></span>`).join('')}</div>
+        <p>${ph.desc}</p>
+        <div class="btn-row">
+          <button class="btn secondary" data-action="reminders">${icon('bell')} Recordatorios</button>
+          <button class="btn text" data-action="progend">Terminar plan</button>
+        </div>
+      </section>`;
+  }
+  let pg = null;
+  function progSheet() {
+    pg = pg || { days: [0, 2, 4], minutes: S.last.minutes || 30, time: '19:00' };
+    const names = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    openSheet(`<h2 class="h3">Tu plan de 8 semanas</h2>
+      <p class="muted">¿Qué días te viene bien entrenar? Con 2 ya notarás cambios; 3 es lo ideal.</p>
+      <div class="day-pick">${names.map((nm, i) => `<button class="day-b ${pg.days.includes(i) ? 'on' : ''}" data-action="pgday" data-v="${i}" aria-pressed="${pg.days.includes(i)}">${nm}</button>`).join('')}</div>
+      <div class="seg mt">${[15, 30, 45, 60].map(m => `<button class="seg-b ${pg.minutes === m ? 'on' : ''}" data-action="pgmin" data-v="${m}" aria-pressed="${pg.minutes === m}">${m}<small>min</small></button>`).join('')}</div>
+      <label class="field mt"><span>¿A qué hora te aviso?</span><input type="time" id="pgtime" value="${esc(pg.time)}"></label>
+      <p class="muted small">No borramos lo que ya tengas en la agenda.</p>
+      <div class="sheet-actions"><button class="btn ghost" data-action="closesheet">Cancelar</button><button class="btn primary" data-action="progsave" ${pg.days.length ? '' : 'disabled'}>Crear mi plan</button></div>`);
+  }
+  function programICS() {
+    const P = S.program; if (!P) return;
+    const start = parseISO(P.start); const end = addDays(start, 56);
+    const [hh, mm] = (P.time || '19:00').split(':');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+    const ev = [];
+    P.days.forEach(d => {
+      let first = addDays(start, d);
+      while (iso(first) < today()) first = addDays(first, 7);
+      if (first >= end) return;
+      const ds = iso(first).replace(/-/g, '');
+      ev.push('BEGIN:VEVENT', `UID:plan-${P.start}-${d}@tu-entreno`, `DTSTAMP:${stamp}`,
+        `DTSTART:${ds}T${hh}${mm}00`, 'DURATION:PT' + P.minutes + 'M',
+        `RRULE:FREQ=WEEKLY;UNTIL=${iso(end).replace(/-/g, '')}T235959`,
+        'SUMMARY:Tu entreno', 'DESCRIPTION:Abre tu app de entreno: la sesión de hoy ya está preparada.',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Hoy toca entrenar', 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT');
+    });
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tu entreno//ES', ...ev, 'END:VCALENDAR'].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'mi-plan-entreno.ics'; a.click();
   }
 
   // EJERCICIOS
@@ -622,11 +798,53 @@
         <div><p class="eyebrow">${lv} · ${ex.equip.filter(x => x !== 'cuerpo').map(x => EQUIP[x].label).join(', ') || 'Sin material'}${ex.opt ? ` (opcional: ${ex.opt.map(x => EQUIP[x].label.toLowerCase()).join(', ')})` : ''}</p><h1>${esc(ex.name)}</h1></div>
       </header>
       <div class="chips">${ex.zones.map(z => `<span class="chip">${ZONES[z]}</span>`).join('')}</div>
-      <a class="btn secondary block mt" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.video)}" target="_blank" rel="noopener">${icon('video')} Ver vídeos de la técnica</a>
+      <div class="detail-media">${FIG.svg(ex.id, 'Animación de ' + ex.name)}${videoBox(ex)}</div>
+      ${st(ex.id).n ? `<p class="muted small">Lo has hecho ${st(ex.id).n} ${st(ex.id).n === 1 ? 'vez' : 'veces'}${mastered(ex.id) && ex.harder && byId[ex.harder] ? ` · ya lo dominas: puedes probar <a href="#/ejercicio/${ex.harder}">${esc(byId[ex.harder].name)}</a>` : ''}.</p>` : ''}
       <article class="card detail">${explainFull(ex)}
         <div><h3>Dosis recomendada</h3><p>${presc({ ...ex, sets: ex.sets })}${ex.rest ? ` · descanso ${ex.rest} s` : ''}</p></div>
       </article>
       ${(ex.easier || ex.harder) ? `<div class="variants">${variant('easier', 'Versión más fácil')}${variant('harder', 'Siguiente paso')}</div>` : ''}`;
+  }
+
+  // RUTINA COMPARTIDA (por enlace, sin servidor)
+  const BLOCKS = ['warm', 'main', 'cool'];
+  function encodeRoutine(R) {
+    const o = { f: R.focus, m: R.minutes, n: R.name || undefined, i: R.items.map(it => [it.id, BLOCKS.indexOf(it.block), it.sets, byId[it.id].type === 'time' ? it.secs : it.reps]) };
+    return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function decodeRoutine(str) {
+    try {
+      const o = JSON.parse(decodeURIComponent(escape(atob(str.replace(/-/g, '+').replace(/_/g, '/')))));
+      const items = (o.i || []).filter(x => Array.isArray(x) && byId[x[0]]).slice(0, 40).map(([id, b, sets, v]) => {
+        const ex = byId[id]; const block = BLOCKS[b] || 'main';
+        return {
+          id, block, sets: Math.max(1, Math.min(6, Math.round(+sets) || 1)),
+          reps: ex.type === 'time' ? ex.reps : String(v ?? ex.reps).slice(0, 30),
+          secs: ex.type === 'time' ? Math.max(5, Math.min(600, Math.round(+v) || ex.secs)) : ex.secs,
+          rest: block === 'main' ? ex.rest : 0,
+        };
+      });
+      if (!items.length) return null;
+      return { focus: FOCUS[o.f] ? o.f : 'completo', minutes: Math.max(5, Math.min(120, +o.m || 30)), name: o.n ? String(o.n).slice(0, 60) : '', items, created: Date.now(), shared: true };
+    } catch { return null; }
+  }
+  let sharedR = null;
+  const routineSrc = () => location.hash.startsWith('#/compartida') ? sharedR : S.draft;
+  function vCompartida(arg) {
+    let code = arg; if (!code) { try { code = sessionStorage.getItem('entreno.share'); } catch { } }
+    const R = code && decodeRoutine(code);
+    sharedR = R;
+    if (!R) return `<header class="page-head"><p class="eyebrow">Rutina compartida</p><h1>Este enlace no funciona</h1></header>
+      <div class="card"><p>El enlace está incompleto o se ha cortado al copiarlo. Pide que te lo vuelvan a enviar.</p><a class="btn primary mt" href="#/hoy">Ir a Hoy</a></div>`;
+    const missing = R.items.filter(it => !hasEquip(byId[it.id]));
+    return `<header class="page-head"><p class="eyebrow">Te han compartido una rutina</p><h1>${esc(R.name || focusOf(R.focus).label)}</h1>
+        <p class="lead small">${R.items.length} ejercicios · unos ${Math.round(estTotal(R.items) / 60)} minutos</p></header>
+      ${missing.length ? `<div class="card tip warn">${icon('alert')}<p>Incluye material que no tienes marcado en Ajustes: ${missing.map(it => esc(byId[it.id].name)).join(', ')}.</p></div>` : ''}
+      <section class="block"><ol class="ex-list">${R.items.map((it, i) => exRow(it, i, false)).join('')}</ol></section>
+      <div class="sticky-cta">
+        <button class="btn ghost nowrap" data-action="saveroutine">${icon('heart')} Guardar</button>
+        <button class="btn primary lg" data-action="useshared">${icon('play')} Usar esta rutina</button>
+      </div>`;
   }
 
   // PROGRESO
@@ -670,7 +888,7 @@
       <section>
         <h2 class="h3">Historial</h2>
         <ul class="hist">${[...H].reverse().slice(0, 30).map(h => `<li class="card">
-          <div><strong>${FOCUS[h.focus]?.label || 'Sesión'}</strong><small>${esc(fmtDate(h.date.slice(0, 10)))} · ${Math.round(h.duration / 60)} min · ${h.exercises.length} ejercicios</small></div>
+          <div><strong>${focusOf(h.focus).label}</strong><small>${esc(fmtDate(h.date.slice(0, 10)))} · ${Math.round(h.duration / 60)} min · ${h.exercises.length} ejercicios</small></div>
           <div class="hist-tags">${h.effort ? `<span class="chip sm">${effortL[h.effort]}</span>` : ''}${h.back ? `<span class="chip sm ${h.back === 'molestia' ? 'warn' : ''}">${backL[h.back]}</span>` : ''}</div>
         </li>`).join('')}</ul>
       </section>`;
@@ -679,6 +897,17 @@
   // AJUSTES
   function vAjustes() {
     return `<header class="page-head"><p class="eyebrow">Ajustes</p><h1>A tu manera</h1></header>
+      <section class="card" id="instalar">
+        <h2 class="h3">${icon('phone')} Instálala en tu móvil</h2>
+        ${standalone() ? '<p class="muted">Ya la tienes instalada. Tus datos se guardan en este dispositivo.</p>' : `
+        <p class="muted">Así se abre como una app, a pantalla completa, y tus datos están más protegidos.</p>
+        ${installEvt ? `<button class="btn primary" data-action="install">Instalar ahora</button>` : ''}
+        <div class="install-steps">
+          <div><h3>iPhone (Safari)</h3><ol><li>Abre esta página en Safari.</li><li>Pulsa el botón Compartir, el cuadrado con una flecha hacia arriba.</li><li>Elige «Añadir a pantalla de inicio».</li></ol></div>
+          <div><h3>Android (Chrome)</h3><ol><li>Pulsa el menú ⋮ de arriba a la derecha.</li><li>Elige «Instalar aplicación» o «Añadir a pantalla de inicio».</li></ol></div>
+        </div>
+        <p class="muted small">En iPhone es importante: si no la instalas, Safari puede borrar los datos de las webs que no abres en unas semanas.</p>`}
+      </section>
       <section class="card">
         <h2 class="h3">Mi material</h2>
         <p class="muted">Las rutinas solo usan lo que marques. Tu cuerpo, una silla y el sofá siempre cuentan.</p>
@@ -757,7 +986,7 @@
       <p class="muted">Elige qué días quieres entrenar. Repartimos las sesiones para que trabajes todo el cuerpo y descanses entre medias.</p>
       <div class="day-pick">${names.map((nm, i) => `<button class="day-b ${qp.days.includes(i) ? 'on' : ''}" data-action="qpday" data-v="${i}" aria-pressed="${qp.days.includes(i)}">${nm}</button>`).join('')}</div>
       <div class="seg mt">${[15, 30, 45, 60].map(m => `<button class="seg-b ${qp.minutes === m ? 'on' : ''}" data-action="qpmin" data-v="${m}" aria-pressed="${qp.minutes === m}">${m}<small>min</small></button>`).join('')}</div>
-      ${n ? `<ul class="qp-preview">${future.map((d, i) => `<li><strong>${names[d]}</strong> ${FOCUS[rot[i]].label}</li>`).join('')}</ul>` : `<p class="muted">${qp.days.length ? 'Esos días ya han pasado esta semana.' : 'Elige al menos un día.'}</p>`}
+      ${n ? `<ul class="qp-preview">${future.map((d, i) => `<li><strong>${names[d]}</strong> ${focusOf(rot[i]).label}</li>`).join('')}</ul>` : `<p class="muted">${qp.days.length ? 'Esos días ya han pasado esta semana.' : 'Elige al menos un día.'}</p>`}
       <div class="sheet-actions"><button class="btn ghost" data-action="closesheet">Cancelar</button><button class="btn primary" data-action="qpsave" ${n ? '' : 'disabled'}>Planificar ${weekOff === 0 ? 'esta semana' : 'la semana'}</button></div>`);
   }
   // Se puede planificar a partir de hoy, salvo que hoy ya se haya entrenado
@@ -776,7 +1005,7 @@
       </div>
       <div class="sheet-stack">
         ${easier ? `<button class="btn primary block" data-action="toeasier">Cambiar a: ${esc(easier.name)}</button>` : ''}
-        <button class="btn secondary block" data-action="skipex">Saltar este ejercicio</button>
+        <button class="btn secondary block" data-action="skipex" data-pain="1">Saltar este ejercicio</button>
         <button class="btn secondary block" data-action="tocool">Ir a la vuelta a la calma</button>
         <button class="btn ghost block" data-action="closesheet">Seguir, era cansancio</button>
       </div>`);
@@ -794,8 +1023,10 @@
   // ───────────────── Acciones ─────────────────
   const A = {
     wnext() {
-      if (welcomeStep < 2) { welcomeStep++; app.classList.remove('enter'); void app.offsetWidth; app.innerHTML = vWelcome(); app.classList.add('enter'); app.querySelector('h1')?.focus(); return; }
-      S.onboarded = true; save(); location.hash = '#/hoy';
+      if (welcomeStep < welcomeSteps().length - 1) { welcomeStep++; app.classList.remove('enter'); void app.offsetWidth; app.innerHTML = vWelcome(); app.classList.add('enter'); app.querySelector('h1')?.focus(); return; }
+      S.onboarded = true; save();
+      let sh = null; try { sh = sessionStorage.getItem('entreno.share'); } catch { }
+      location.hash = sh ? '#/compartida/' + sh : '#/hoy';
     },
     wback() { welcomeStep = Math.max(0, welcomeStep - 1); app.innerHTML = vWelcome(); },
     pickmin(el) { pick.minutes = +el.dataset.v; rerender(); },
@@ -809,12 +1040,12 @@
     swap(el) {
       const i = +el.dataset.i; const it = S.draft.items[i]; const ex = byId[it.id];
       const used = new Set(S.draft.items.map(x => x.id));
-      let c = candidates(ex.pattern, used, FOCUS[S.draft.focus].gentle)[0];
+      let c = candidates(ex.pattern, used, focusOf(S.draft.focus).gentle)[0];
       if (!c) { // otro patrón de las mismas zonas
         c = EX.filter(e => !used.has(e.id) && hasEquip(e) && e.level <= S.level && e.pattern !== 'movilidad' && e.pattern !== 'estiramiento' && e.zones[0] === ex.zones[0])[0];
       }
       if (!c) { toast('No hay otra opción con tu material'); return; }
-      S.draft.items[i] = { ...makeItem(c.id, 'main', S.draft.minutes, FOCUS[S.draft.focus].gentle), sets: it.sets };
+      S.draft.items[i] = { ...makeItem(c.id, 'main', S.draft.minutes, focusOf(S.draft.focus).gentle), sets: it.sets };
       save(); rerender(); toast(`Cambiado por ${esc(c.name)}`);
     },
     remove(el) {
@@ -833,17 +1064,17 @@
     finishset() { const ex = byId[curItem().id]; const R = S.run; if (R.phase === 'switch') { R.phase = 'work'; R.endAt = Date.now() + curItem().secs * 1000; save(); renderPlayer(); return; } if (ex.perSide && R.side === 0) { R.side = 1; R.phase = 'switch'; R.endAt = Date.now() + 5000; save(); renderPlayer(); } else setDone(); },
     addrest() { S.run.endAt += 15000; save(); tick(); },
     skiprest() { S.run.endAt = Date.now(); tick(); },
-    skipex() { closeSheet(true); S.run.skipped.push(curItem().id); nextItem(false); },
+    skipex(el) { closeSheet(true); if (el?.dataset?.pain) markPain(); S.run.skipped.push(curItem().id); nextItem(false); },
     tocool() {
       closeSheet(true);
       const R = S.run; const k = R.routine.items.findIndex((x, i) => i > R.i && x.block === 'cool');
-      R.pain = true;
+      R.pain = true; markPain();
       if (k < 0) { finishRun(); return; }
       R.i = k; R.set = 1; R.side = 0; R.phase = 'work'; R.endAt = null; save(); renderPlayer();
     },
     toeasier() {
       closeSheet(true);
-      const R = S.run; const it = curItem(); const e = byId[byId[it.id].easier];
+      const R = S.run; const it = curItem(); const e = byId[byId[it.id].easier]; markPain();
       R.routine.items[R.i] = { ...makeItem(e.id, it.block, R.routine.minutes), sets: it.sets };
       R.set = Math.min(R.set, it.sets); R.phase = 'work'; R.endAt = null; R.side = 0; R.pain = true;
       save(); renderPlayer(); toast(`Cambiado a ${esc(e.name)}`);
@@ -858,13 +1089,26 @@
     savefin() {
       const R = S.run;
       const weights = {}; R.done.forEach(id => { if (S.weights[id] && usesWeight(byId[id])) weights[id] = S.weights[id]; });
+      const date = iso(new Date(R.startedAt));
+      const unlocked = [];
+      R.done.forEach(id => {
+        const was = mastered(id);
+        const s2 = S.stats[id] = S.stats[id] || { n: 0, log: [] };
+        s2.n++; s2.last = date;
+        if (weights[id]) s2.log = [...(s2.log || []), { w: weights[id], e: fb.effort, d: date }].slice(-6);
+        const h = byId[byId[id].harder];
+        if (!was && mastered(id) && h && hasEquip(h)) unlocked.push(h.name);
+      });
+      (R.painIds || []).forEach(id => { (S.stats[id] = S.stats[id] || { n: 0, log: [] }).painAt = date; });
       S.history.push({
-        id: Date.now(), date: iso(new Date(R.startedAt)) + 'T' + new Date(R.startedAt).toTimeString().slice(0, 5),
+        id: Date.now(), date: date + 'T' + new Date(R.startedAt).toTimeString().slice(0, 5),
         focus: R.routine.focus, minutes: R.routine.minutes, duration: Math.round((R.finishedAt - R.startedAt) / 1000),
         exercises: R.done, skipped: R.skipped, effort: fb.effort, back: fb.back, pain: !!R.pain, weights,
       });
       S.run = null; S.draft = null; pick = null; fb = { effort: null, back: null };
-      save(); location.hash = '#/hoy'; setTimeout(() => toast('Sesión guardada. ¡Bien hecho!'), 50);
+      save(); location.hash = '#/hoy';
+      setTimeout(() => toast(unlocked.length ? `¡Nivel desbloqueado! Ya puedes hacer: ${esc(unlocked.join(', '))}` : 'Sesión guardada. ¡Bien hecho!'), 50);
+      try { sessionStorage.removeItem('entreno.share'); } catch { }
     },
     wprev() { weekOff--; rerender(); }, wnext2() { weekOff++; rerender(); },
     day(el) { daySheet(el.dataset.d); },
@@ -891,6 +1135,68 @@
       toast('Semana planificada', () => { Object.entries(prev).forEach(([k, v]) => { if (v) S.plan[k] = v; else delete S.plan[k]; }); save(); rerender(); });
     },
     closesheet() { closeSheet(); },
+    video(el) {
+      const ex = byId[el.dataset.id];
+      openSheet(`<h2 class="h3">${esc(ex.name)}</h2>${videoBox(ex)}<div class="sheet-actions"><span></span><button class="btn primary" data-action="closesheet">Volver al ejercicio</button></div>`);
+      const b = sheetEl.querySelector('.video[data-yt]'); if (b) playVideo(b);
+    },
+    playvideo(el) { playVideo(el.closest('.video')); },
+    wset(el) { S.weights[curItem().id] = +el.dataset.v; save(); renderPlayer(); },
+    saveroutine() {
+      const src = routineSrc(); if (!src) return;
+      openSheet(`<h2 class="h3">Guardar rutina</h2><p class="muted">Ponle un nombre para encontrarla rápido en Hoy.</p>
+        <label class="field"><span>Nombre</span><input id="rname" maxlength="40" value="${esc(src.name || focusOf(src.focus).label + ' · ' + src.minutes + ' min')}"></label>
+        <div class="sheet-actions"><button class="btn ghost" data-action="closesheet">Cancelar</button><button class="btn primary" data-action="dosave">Guardar</button></div>`);
+    },
+    dosave() {
+      const src = routineSrc(); const name = (($('#rname')?.value || '').trim() || 'Mi rutina').slice(0, 40);
+      S.saved = [{ ...structuredClone(src), name, shared: false }, ...S.saved].slice(0, 12);
+      if (src === S.draft) S.draft.name = name;
+      save(); closeSheet(); rerender(); toast('Guardada. La tienes en Hoy.');
+    },
+    async share() {
+      const R = S.draft; if (!R) return;
+      const url = location.href.split('#')[0] + '#/compartida/' + encodeRoutine(R);
+      try { if (navigator.share) { await navigator.share({ title: R.name || 'Rutina de entreno', text: 'Te paso esta rutina de entreno:', url }); return; } }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+      try { await navigator.clipboard.writeText(url); toast('Enlace copiado. Pégalo en un mensaje.'); }
+      catch { openSheet(`<h2 class="h3">Enlace de la rutina</h2><p class="muted">Cópialo y envíalo por mensaje.</p><textarea class="share-url" readonly rows="4">${esc(url)}</textarea><div class="sheet-actions"><span></span><button class="btn primary" data-action="closesheet">Hecho</button></div>`); }
+    },
+    useshared() {
+      if (!sharedR) return;
+      S.draft = structuredClone(sharedR); save();
+      try { sessionStorage.removeItem('entreno.share'); } catch { }
+      location.hash = '#/rutina';
+    },
+    loadsaved(el) { S.draft = { ...structuredClone(S.saved[+el.dataset.i]), created: Date.now() }; save(); location.hash = '#/rutina'; },
+    delsaved(el) {
+      const i = +el.dataset.i; const prev = S.saved[i]; S.saved.splice(i, 1); save(); rerender();
+      toast(`${esc(prev.name)} borrada`, () => { S.saved.splice(i, 0, prev); save(); rerender(); });
+    },
+    hideinstall() { S.installHint = false; save(); rerender(); },
+    async install() { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => { }); installEvt = null; rerender(); },
+    progsheet() { progSheet(); },
+    progrestart() { S.program = null; save(); progSheet(); },
+    pgday(el) { const v = +el.dataset.v; pg.time = $('#pgtime')?.value || pg.time; pg.days = pg.days.includes(v) ? pg.days.filter(x => x !== v) : [...pg.days, v].sort(); progSheet(); },
+    pgmin(el) { pg.minutes = +el.dataset.v; pg.time = $('#pgtime')?.value || pg.time; progSheet(); },
+    progsave() {
+      pg.time = $('#pgtime')?.value || pg.time;
+      const mon = mondayOf(new Date()); const days = [...pg.days].sort();
+      const rot = autoFoci(days.length); const prevPlan = { ...S.plan };
+      for (let w = 0; w < 8; w++) days.forEach((d, j) => {
+        const k = iso(addDays(mon, w * 7 + d));
+        if (planable(k) && !S.plan[k]) S.plan[k] = { focus: rot[j], minutes: pg.minutes, prog: true };
+      });
+      S.program = { start: iso(mon), days, minutes: pg.minutes, time: pg.time };
+      save(); closeSheet(); weekOff = 0; rerender();
+      toast('Plan creado: 8 semanas en tu agenda', () => { S.program = null; S.plan = prevPlan; save(); rerender(); });
+    },
+    reminders() { programICS(); toast('Abre el archivo descargado para añadir los avisos a tu calendario'); },
+    progend() {
+      if (!confirm('¿Terminar el plan? Se quitarán de la agenda las sesiones del plan que aún no has hecho. Tu historial se queda.')) return;
+      Object.keys(S.plan).forEach(k => { if (S.plan[k].prog && k >= today() && !doneOn(k)) delete S.plan[k]; });
+      S.program = null; save(); rerender();
+    },
     zone(el) { lib.zone = el.dataset.v; rerender(); },
     goback() { history.length > 1 ? history.back() : (location.hash = '#/ejercicios'); },
     explain(el) { S.explain = el.dataset.v; save(); rerender(); },
@@ -918,6 +1224,10 @@
     const o = $('#wval'); if (o) o.textContent = S.weights[ex.id];
   }
 
+  function markPain() { const R = S.run; if (!R) return; R.painIds = [...new Set([...(R.painIds || []), curItem().id])]; }
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+
   function beginRun() {
     S.run = { routine: S.draft, i: 0, set: 1, side: 0, phase: 'work', endAt: null, startedAt: Date.now(), done: [], skipped: [] };
     save(); location.hash = '#/sesion';
@@ -929,7 +1239,7 @@
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tu entreno//ES', 'BEGIN:VEVENT',
       `UID:${ds}-${p.focus}@tu-entreno`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
       `DTSTART;VALUE=DATE:${ds}`, `DTEND;VALUE=DATE:${nd}`,
-      `SUMMARY:Entreno: ${FOCUS[p.focus].label} (${p.minutes} min)`,
+      `SUMMARY:Entreno: ${focusOf(p.focus).label} (${p.minutes} min)`,
       'DESCRIPTION:Abre tu app de entreno y pulsa Preparar mi rutina.', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `entreno-${d}.ics`; a.click();
   }
@@ -937,9 +1247,9 @@
   function rerender() {
     const y = window.scrollY;
     const [, r = 'hoy', arg] = location.hash.split('/');
-    const views = { hoy: vHoy, rutina: vRutina, agenda: vAgenda, ejercicios: vEjercicios, progreso: vProgreso, ajustes: vAjustes, fin: vFin };
+    const views = { hoy: vHoy, rutina: vRutina, agenda: vAgenda, ejercicios: vEjercicios, progreso: vProgreso, ajustes: vAjustes, fin: vFin, compartida: vCompartida, ejercicio: vEjercicio };
     // sin animación de entrada: es un cambio dentro de la misma pantalla
-    if (views[r]) { app.classList.remove('enter'); app.innerHTML = views[r](arg); window.scrollTo(0, y); }
+    if (views[r]) { app.classList.remove('enter'); app.innerHTML = views[r](arg); FIG.mount(app); window.scrollTo(0, y); }
   }
 
   // Delegación de eventos
