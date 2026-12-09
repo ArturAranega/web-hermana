@@ -557,3 +557,39 @@ body.immersive .toast { bottom: calc(110px + var(--safe-b)); }
 .player .fig svg { max-height: 22vh; width: auto; max-width: 100%; }
 .player .fig-cap { margin: 0 auto 8px; }
 @media (max-height: 700px) { .player .fig svg { max-height: 18vh; } }
+
+/* ───────── Movimiento con propósito ───────── */
+/* El título solo entra cuando cambia de ejercicio, no en cada toque */
+.p-title { animation: none; }
+.player.p-new .p-title { animation: rise var(--t-slow) var(--ease-out) both; }
+.player.p-new .fig { animation: fade var(--t) var(--ease-out) both; }
+/* Cambio serie ↔ descanso: la tarjeta entra en vez de aparecer de golpe */
+.player.p-swap .work, .player.p-swap .rest { animation: cardIn var(--t) var(--ease-out) both; }
+@keyframes cardIn { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+@keyframes fade { from { opacity: 0; } }
+/* Barra que se vacía: se lee el tiempo de un vistazo, desde lejos */
+.t-bar { height: 6px; border-radius: 6px; background: rgba(255,255,255,.22); overflow: hidden; margin: var(--s2) auto 0; max-width: 220px; }
+.t-bar span { display: block; height: 100%; background: #fff; border-radius: inherit; transform-origin: left; transition: transform 200ms linear; }
+/* Últimos 3 segundos: el número late con cada pitido */
+.big-timer.pulse { animation: pulse 260ms var(--ease-out); }
+@keyframes pulse { from { transform: scale(1.08); } }
+/* Final de sesión: check que se dibuja, chispas y datos escalonados (solo la primera vez) */
+.fin-badge { position: relative; }
+.fin-badge .ic path, .fin-badge .ic polyline { stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw 360ms 180ms var(--ease-out) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.fin-badge.still, .fin-badge.still .ic path, .fin-badge.still .ic polyline { animation: none; stroke-dashoffset: 0; }
+.burst { position: absolute; inset: 0; pointer-events: none; }
+.burst b { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--violet-400, #9b7be0); opacity: 0;
+  animation: spark 700ms 220ms var(--ease-out) both; }
+.burst b:nth-child(3n) { background: var(--sage); }
+.burst b:nth-child(4n) { width: 5px; height: 5px; background: var(--violet-200); }
+@keyframes spark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(.6); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(1); } }
+.fin-stats > div { animation: rise var(--t-slow) var(--ease-out) both; }
+.fin-stats > div:nth-child(1) { animation-delay: 260ms; }
+.fin-stats > div:nth-child(2) { animation-delay: 320ms; }
+.fin-stats > div:nth-child(3) { animation-delay: 380ms; }
+.fin-stats.still > div { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .burst { display: none; }
+  .t-bar span { transition: none !important; }
+}

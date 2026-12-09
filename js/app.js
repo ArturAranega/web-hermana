@@ -452,12 +452,17 @@
     const blockName = { warm: 'Calentamiento', main: 'Bloque principal', cool: 'Vuelta a la calma' }[it.block];
     const pct = Math.round((R.i / total) * 100);
 
+    const stepKey = `${R.i}|${R.phase}|${R.set}|${R.side}`;
+    const newEx = P.dataset.ex !== String(R.i), newStep = P.dataset.step !== stepKey;
+    P.dataset.ex = R.i; P.dataset.step = stepKey;
+    P.classList.toggle('p-new', newEx); P.classList.toggle('p-swap', newStep);
     let center = '';
     if (R.phase === 'rest') {
       const nx = it; // en el descanso, R.i ya apunta a lo que viene
       center = `<div class="rest">
         <p class="eyebrow">Descansa</p>
         <div class="big-timer" id="tval">${mmss((R.endAt - Date.now()) / 1000)}</div>
+        <div class="t-bar" aria-hidden="true"><span id="tbar"></span></div>
         ${R.justDone && byId[R.justDone] ? `<div class="rate" role="group" aria-label="Cómo te ha ido">
           <p>¿Qué tal <strong>${esc(byId[R.justDone].name)}</strong>?</p>
           <div class="rate-b">${[[1, 'Fácil', 'me sobraban'], [2, 'Justo', 'bien'], [3, 'Duro', 'me costó']].map(([v, l, d]) =>
@@ -587,8 +592,15 @@
     const left = (R.endAt - Date.now()) / 1000;
     const el = $('#tval');
     if (el && R.phase !== 'switch') el.textContent = mmss(left);
+    const k = `${R.i}|${R.phase}|${R.set}|${R.side}`;
+    if (R._tk !== k) { R._tk = k; R._t0 = Date.now(); }
+    const bar = $('#tbar');
+    if (bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, left * 1000 / (R.endAt - R._t0 || 1)))})`;
     const sec = Math.ceil(left);
-    if (sec !== R._lastBeep && sec <= 3 && sec > 0) { R._lastBeep = sec; beep(660, 0.08); }
+    if (sec !== R._lastBeep && sec <= 3 && sec > 0) {
+      R._lastBeep = sec; beep(660, 0.08);
+      if (el) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
+    }
     if (left <= 0) { R._lastBeep = null; timerEnd(); }
   }
 
@@ -658,6 +670,7 @@
 
   // FIN
   let fb = { effort: null, back: null };
+  let finShown = null;
   function vFin() {
     const R = S.run;
     if (!R) return vHoy();
@@ -674,10 +687,10 @@
     else if (fb.back) advice = 'Así es justo como tiene que ser. Seguimos subiendo poco a poco.';
     return `<section class="welcome fin">
       <div class="welcome-body">
-        <div class="fin-badge" aria-hidden="true">${icon('check')}</div>
+        <div class="fin-badge ${finShown === R.finishedAt ? 'still' : ''}" aria-hidden="true">${icon('check')}${finShown === R.finishedAt ? '' : `<i class="burst">${[...Array(12)].map((_, k) => `<b style="--a:${k * 30}deg;--d:${k % 2 ? 46 : 62}px"></b>`).join('')}</i>`}</div>
         <p class="eyebrow">Sesión completada</p>
         <h1 class="display">¡Hecho!</h1>
-        <div class="fin-stats">
+        <div class="fin-stats ${finShown === R.finishedAt ? 'still' : ''}">
           <div><strong>${mins}</strong><span>${mins === 1 ? 'minuto' : 'minutos'}</span></div>
           <div><strong>${nDone}</strong><span>ejercicios</span></div>
           <div><strong>${S.history.length + 1}</strong><span>sesiones en total</span></div>
@@ -687,7 +700,7 @@
         <div class="seg" role="radiogroup">${backs.map(([v, l]) => `<button role="radio" aria-checked="${fb.back === v}" class="seg-b ${fb.back === v ? 'on' : ''}" data-action="fbback" data-v="${v}">${l}</button>`).join('')}</div>
         ${advice ? `<div class="card tip">${icon('info')}<p>${advice}</p></div>` : ''}
       </div>
-      <div class="welcome-actions"><span></span><button class="btn primary lg" data-action="savefin">Guardar y terminar</button></div>
+      ${(() => { finShown = R.finishedAt; return ''; })()}<div class="welcome-actions"><span></span><button class="btn primary lg" data-action="savefin">Guardar y terminar</button></div>
     </section>`;
   }
 
