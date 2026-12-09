@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "dev/figuras.html"
+        ],
+        "createdAt": "2026-12-09T21:09:04.124Z",
+        "reason": "user confirmed: asked for violet main color with off-white ('blanco roto') secondary; dev-only gallery reusing app styles"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "dev/figuras.html"
+        ],
+        "createdAt": "2026-12-09T21:09:04.313Z",
+        "reason": "Claude: dev-only figure gallery; finding comes from shared app CSS (dark elevation shadow on video play button, progress ring on current plan week), not a decorative glow"
+      }
+    ]
+  }
+}

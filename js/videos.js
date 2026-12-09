@@ -1,4 +1,4 @@
-/* Vídeo elegido para cada ejercicio (comprobado que existe). Revisar antes de regalar. */
+/* Vídeo elegido para cada ejercicio: existe, se puede ver dentro de la app y se ha revisado por fotogramas. */
 window.VIDEOS = {
  "gato-camello": {
   "url": "https://www.youtube.com/watch?v=J99uL4J5khE",
@@ -13,9 +13,9 @@ window.VIDEOS = {
   "lang": "es"
  },
  "bisagra-cadera": {
-  "url": "https://www.youtube.com/watch?v=7UU6q23F22Y",
-  "title": "Movilidad cadera - Bisagra de cadera - disociación con palo, estabilidad, activacion glutea, core",
-  "channel": "Reactívate Bilbao",
+  "url": "https://www.youtube.com/watch?v=C5uKeqEsWSw",
+  "title": "Bisagra de cadera",
+  "channel": "Aritz Altadill",
   "lang": "es"
  },
  "puente-gluteo": {
@@ -91,15 +91,15 @@ window.VIDEOS = {
   "lang": "es"
  },
  "step-up": {
-  "url": "https://www.youtube.com/watch?v=CpKJ1B4iNwc",
-  "title": "STEP UPS - TÉCNICA CORRECTA EXPLICADA- Galvistrainer",
-  "channel": "Galvistrainer",
+  "url": "https://www.youtube.com/watch?v=YL3mKRLsXXY",
+  "title": "766. Subir un escalón",
+  "channel": "Proet Ejercicio Terapéutico",
   "lang": "es"
  },
  "bulgara": {
-  "url": "https://www.youtube.com/watch?v=x_k90ghjPPw",
-  "title": "CÓMO HACER UNA SENTADILLA BULGARA (Bulgarian Split Squat) | Ejercicios para aumentar masa muscular",
-  "channel": "Maria Baptista Fitness",
+  "url": "https://www.youtube.com/watch?v=qs-adxsCIrc",
+  "title": "Sentadilla Búlgara con Mancuerna",
+  "channel": "DrVíctorLópez",
   "lang": "es"
  },
  "talones": {
@@ -151,21 +151,21 @@ window.VIDEOS = {
   "lang": "es"
  },
  "flexion": {
-  "url": "https://www.youtube.com/watch?v=TSYEQU-HmLc",
-  "title": "✅ Flexiones perfectas en 5 minutos (sin dolor)",
-  "channel": "Nachogst",
+  "url": "https://www.youtube.com/watch?v=NiElkGUcAPY",
+  "title": "152. Flexiones de brazos",
+  "channel": "Proet Ejercicio Terapéutico",
   "lang": "es"
  },
  "press-suelo": {
-  "url": "https://www.youtube.com/watch?v=aHZuTZBrRAs",
-  "title": "Floor press con mancuernas: lo que NADIE te explica",
-  "channel": "Sergio Tejeda",
+  "url": "https://www.youtube.com/watch?v=y9XAsTx3XxQ",
+  "title": "452. Press pectoral con mancuernas tumbado en el suelo",
+  "channel": "Proet Ejercicio Terapéutico",
   "lang": "es"
  },
  "press-banda-pecho": {
-  "url": "https://www.youtube.com/watch?v=PTrOW--0y2k",
-  "title": "PRESS de PECHO con LIGAS de resistencia 💪 en Casa 🏠 (APRENDE paso a paso)",
-  "channel": "Javier Giménez - Healthy Fitness",
+  "url": "https://www.youtube.com/watch?v=BdPUWA9b5RA",
+  "title": "EMPUJE HORIZONTAL DE PIE CON LIGA",
+  "channel": "SQUAD CR",
   "lang": "es"
  },
  "press-hombro": {
@@ -193,9 +193,9 @@ window.VIDEOS = {
   "lang": "es"
  },
  "triceps-banda": {
-  "url": "https://www.youtube.com/watch?v=opcU-5QUwxc",
-  "title": "Extensión tríceps tras nuca banda elástica",
-  "channel": "Ejercita-T Valencia",
+  "url": "https://www.youtube.com/watch?v=dcA18xSCYW4",
+  "title": "Extensión de codos (push-down) con goma elástica",
+  "channel": "Vitafit",
   "lang": "es"
  },
  "triceps-mancuerna": {
@@ -211,16 +211,16 @@ window.VIDEOS = {
   "lang": "es"
  },
  "bird-dog": {
-  "url": "https://www.youtube.com/watch?v=S1QbyYZaXIg",
-  "title": "McGill “Big 3” - The Birddog",
-  "channel": "Northern Nevada Chiropractic",
-  "lang": "en"
+  "url": "https://www.youtube.com/watch?v=R_32km4C1Dw",
+  "title": "684. Elevación alterna de brazo y pierna de rodillas",
+  "channel": "Proet Ejercicio Terapéutico",
+  "lang": "es"
  },
  "curl-up-mcgill": {
-  "url": "https://www.youtube.com/watch?v=vLpHJ1Cxj6k",
-  "title": "McGill “Big 3” - The Curl-up",
-  "channel": "Northern Nevada Chiropractic",
-  "lang": "en"
+  "url": "https://www.youtube.com/watch?v=tWI411WaffQ",
+  "title": "Curl up modificado - Crunch McGill",
+  "channel": "Escuela Entrenamiento",
+  "lang": "es"
  },
  "plancha-lateral-rodillas": {
   "url": "https://www.youtube.com/watch?v=T5XO-I_BVYM",
@@ -229,15 +229,15 @@ window.VIDEOS = {
   "lang": "es"
  },
  "plancha-lateral": {
-  "url": "https://www.youtube.com/watch?v=VAPN4CmUWqk",
-  "title": "McGill “Big 3” - Side Plank",
-  "channel": "Northern Nevada Chiropractic",
-  "lang": "en"
+  "url": "https://www.youtube.com/watch?v=ILccICwYJjg",
+  "title": "313. Plancha lateral con apoyo de antebrazo",
+  "channel": "Proet Ejercicio Terapéutico",
+  "lang": "es"
  },
  "plancha": {
-  "url": "https://www.youtube.com/watch?v=zfY5XXa26ug",
-  "title": "Como hacer la plancha correctamente, trabaja tus abdominales sin dañar la espalda",
-  "channel": "Marcos Sacristán | Fisioterapia a tu alcance",
+  "url": "https://www.youtube.com/watch?v=Vlk9Mc6Cgw4",
+  "title": "574. Plancha con apoyo de antebrazos",
+  "channel": "Proet Ejercicio Terapéutico",
   "lang": "es"
  },
  "pallof": {
@@ -265,10 +265,10 @@ window.VIDEOS = {
   "lang": "es"
  },
  "figura-4": {
-  "url": "https://www.youtube.com/watch?v=E6sqUHFt6Ng",
-  "title": "Figure 4 (Piriformis) Stretch for Sciatica Pain",
-  "channel": "Vive Health",
-  "lang": "en"
+  "url": "https://www.youtube.com/watch?v=HfWa2Gf-T7c",
+  "title": "Estiramiento de piriforme en figura 4",
+  "channel": "Trainer Alex León",
+  "lang": "es"
  },
  "postura-nino": {
   "url": "https://www.youtube.com/watch?v=PC1IkjO1k5Q",

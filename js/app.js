@@ -121,7 +121,14 @@
   // Molestia en un ejercicio en los últimos 21 días: se aparta de las rutinas
   const painRecent = id => st(id).painAt && daysAgo(st(id).painAt) <= 21;
   // Dominado: hecho al menos 5 veces, sin molestias recientes
-  const mastered = id => st(id).n >= 5 && !painRecent(id);
+  // Valoraciones del ejercicio: 1 fácil (me sobraban), 2 justo, 3 duro
+  const lastRates = (id, k = 2) => (st(id).log || []).filter(l => l.r).slice(-k);
+  // Dominado: dos veces seguidas fácil, o 6 veces sin que haya sido duro últimamente; y sin molestias
+  const mastered = id => {
+    if (painRecent(id)) return false;
+    const L = lastRates(id); const n = st(id).n;
+    return (n >= 3 && L.length === 2 && L.every(l => l.r === 1)) || (n >= 6 && !L.some(l => l.r === 3));
+  };
   function backFlag() {
     const h = S.history[S.history.length - 1];
     return h && h.back === 'molestia' && daysAgo(h.date) <= 7 ? h : null;
@@ -130,15 +137,14 @@
   const prereqMastered = e => (e.easier && mastered(e.easier)) || EX.some(x => x.harder === e.id && mastered(x.id));
   // Doble progresión: si las dos últimas veces con este peso fueron llevaderas, toca subir
   function weightAdvice(ex) {
-    const s = st(ex.id); const w = S.weights[ex.id];
-    if (!w || !s.log || !s.log.length) return null;
-    const same = s.log.filter(l => l.w === w).slice(-2);
-    if (same.length >= 2 && same.every(l => l.e && l.e <= 3)) {
-      const nw = +(w + (w < 4 ? 0.5 : w < 10 ? 1 : 2)).toFixed(1);
-      return { up: nw, txt: `Las dos últimas veces con ${w} kg te resultó llevadero. Hoy prueba con ${nw} kg.` };
-    }
-    const last = s.log[s.log.length - 1];
-    if (last.e === 5) return { txt: `La última vez fue durísimo: quédate en ${w} kg o baja un poco.` };
+    const w = S.weights[ex.id]; const L = lastRates(ex.id).filter(l => l.w);
+    if (!w || !L.length) return null;
+    const last = L[L.length - 1];
+    const up = +(w + (w < 4 ? 0.5 : w < 10 ? 1 : 2)).toFixed(1);
+    const down = +Math.max(0.5, w - (w <= 4 ? 0.5 : w <= 10 ? 1 : 2)).toFixed(1);
+    if (last.w === w && last.r === 1) return { up, txt: `La última vez con ${w} kg te sobraban repeticiones.` };
+    if (L.length === 2 && L.every(l => l.w === w && l.r === 2)) return { up, txt: `Dos sesiones justas con ${w} kg: ya estás lista para subir.` };
+    if (L.length === 2 && L.every(l => l.w === w && l.r === 3)) return { down, txt: `Las dos últimas veces con ${w} kg te costó mucho.` };
     return null;
   }
   function userLevel(gentle) {
@@ -155,7 +161,7 @@
     return {
       id, block,
       sets: block === 'main' ? Math.min(ex.sets, cap) : 1,
-      reps: ex.reps, secs: ex.secs, rest: block === 'main' ? ex.rest : 0,
+      reps: ex.reps, secs: ex.type === 'time' && block === 'main' ? ex.secs + (st(id).plus || 0) : ex.secs, rest: block === 'main' ? ex.rest : 0,
     };
   }
 
@@ -415,7 +421,7 @@
         <h1 class="display">Así funciona.</h1>
         <ol class="how">
           <li><strong>Calentamiento.</strong> Unos minutos de movimientos suaves para preparar la espalda y la cadera.</li>
-          <li><strong>Bloque principal.</strong> Cada ejercicio te dice cuántas series y repeticiones hacer. Al terminar una serie, pulsa <em>Serie hecha</em> y empieza el descanso solo.</li>
+          <li><strong>Bloque principal.</strong> Cada ejercicio te dice cuántas series y repeticiones hacer. Al terminar una serie, pulsa <em>Serie hecha</em> y empieza el descanso solo. Al acabar cada ejercicio te preguntamos si fue fácil, justo o duro: con eso ajustamos el peso y el nivel por ti.</li>
           <li><strong>Vuelta a la calma.</strong> Estiramientos y respiración para terminar mejor de lo que empezaste.</li>
         </ol>
         <div class="card tip">${icon('info')}<p>Durante esta primera vez verás la explicación completa de cada ejercicio: para qué sirve, cómo se hace y qué tienes que notar. Las siguientes veces se recoge para no molestar, aunque podrás abrirla cuando quieras.</p></div>
@@ -445,14 +451,18 @@
     const total = R.routine.items.length;
     const blockName = { warm: 'Calentamiento', main: 'Bloque principal', cool: 'Vuelta a la calma' }[it.block];
     const pct = Math.round((R.i / total) * 100);
-    const next = R.routine.items[R.i + 1];
 
     let center = '';
     if (R.phase === 'rest') {
-      const nx = R.set > 1 ? it : next;
+      const nx = it; // en el descanso, R.i ya apunta a lo que viene
       center = `<div class="rest">
         <p class="eyebrow">Descansa</p>
         <div class="big-timer" id="tval">${mmss((R.endAt - Date.now()) / 1000)}</div>
+        ${R.justDone && byId[R.justDone] ? `<div class="rate" role="group" aria-label="Cómo te ha ido">
+          <p>¿Qué tal <strong>${esc(byId[R.justDone].name)}</strong>?</p>
+          <div class="rate-b">${[[1, 'Fácil', 'me sobraban'], [2, 'Justo', 'bien'], [3, 'Duro', 'me costó']].map(([v, l, d]) =>
+            `<button class="${(R.rates || {})[R.justDone] === v ? 'on' : ''}" aria-pressed="${(R.rates || {})[R.justDone] === v}" data-action="rate" data-v="${v}"><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>
+        </div>` : ''}
         <div class="rest-actions">
           <button class="btn ghost" data-action="addrest">+15 s</button>
           <button class="btn primary" data-action="skiprest">Seguir ya</button>
@@ -511,7 +521,23 @@
     FIG.mount(P);
   }
 
+  function autoWeight(ex) {
+    const R = S.run; R.wApplied = R.wApplied || {};
+    if (S.weights[ex.id] == null) { // primera vez: un peso de partida prudente
+      const db = (ex.equip.includes('mancuernas') || (ex.opt || []).includes('mancuernas')) && S.equip.mancuernas;
+      S.weights[ex.id] = !db ? 1 : ex.zones.includes('hombros') ? 2 : ex.zones[0] === 'brazos' ? 3 : (ex.zones.includes('piernas') || ex.zones.includes('gluteo')) ? 6 : 4;
+      R.wApplied[ex.id] = 'Peso de partida orientativo. Si las últimas repeticiones salen fáciles, súbelo con +; si no salen bien, bájalo.';
+      save(); return;
+    }
+    if (R.wApplied[ex.id] !== undefined || R.set !== 1) return;
+    const a = weightAdvice(ex);
+    R.wApplied[ex.id] = a ? a.txt + (a.up ? ` Hoy subimos a ${a.up} kg; si no sale bien, baja con −.` : ` Prueba con ${a.down} kg.`) : '';
+    if (a?.up) S.weights[ex.id] = a.up;
+    save();
+  }
   function weightStepper(ex) {
+    autoWeight(ex);
+    const msg = S.run.wApplied[ex.id];
     const w = S.weights[ex.id];
     const hist = lastWeight(ex.id);
     return `<div class="weight">
@@ -522,8 +548,7 @@
         <button class="icon-btn sm" data-action="w+" aria-label="Más peso">${icon('plus')}</button>
       </div>
       <span class="w-unit">${weightLabel(ex)}</span>
-      <p class="w-hint">${weightAdvice(ex)?.txt || (hist ? `La última vez: ${hist} kg. Si te sobraron más de 2 repeticiones, prueba a subir un poco.` : 'Elige un peso con el que las 2 últimas repeticiones cuesten, pero salgan bien.')}</p>
-      ${weightAdvice(ex)?.up ? `<button class="btn text sm" data-action="wset" data-v="${weightAdvice(ex).up}">Usar ${weightAdvice(ex).up} kg</button>` : ''}
+      <p class="w-hint">${msg || (hist ? `La última vez: ${hist} kg. Si te sobraron más de 2 repeticiones, prueba a subir un poco.` : 'Elige un peso con el que las 2 últimas repeticiones cuesten, pero salgan bien.')}</p>
     </div>`;
   }
   function lastWeight(id) {
@@ -570,7 +595,7 @@
   function timerEnd() {
     const R = S.run; const it = curItem(); const ex = byId[it.id];
     R.endAt = null;
-    if (R.phase === 'rest') { beep(880, 0.25); vibrate(200); R.phase = 'work'; save(); renderPlayer(); return; }
+    if (R.phase === 'rest') { beep(880, 0.25); vibrate(200); R.phase = 'work'; R.justDone = null; save(); renderPlayer(); return; }
     if (R.phase === 'switch') { beep(880, 0.2); R.phase = 'work'; R.endAt = Date.now() + it.secs * 1000; save(); renderPlayer(); return; }
     if (R.phase === 'work' && ex.type === 'time') {
       beep(880, 0.3); vibrate([120, 60, 120]);
@@ -589,6 +614,7 @@
       else R.phase = 'work';
     } else {
       if (!R.done.includes(it.id)) R.done.push(it.id);
+      if (it.block === 'main') R.justDone = it.id;
       nextItem(it.block === 'main' && it.rest > 0);
       return;
     }
@@ -638,13 +664,14 @@
     const mins = Math.max(1, Math.round((R.finishedAt - R.startedAt) / 60000));
     const nDone = R.done.length;
     const F = focusOf(R.routine.focus);
-    const efforts = [[1, 'Muy fácil'], [2, 'Fácil'], [3, 'Justo'], [4, 'Duro'], [5, 'Durísimo']];
     const backs = [['nada', 'Nada'], ['leve', 'Algo leve'], ['molestia', 'Molestias']];
+    const rv = Object.values(R.rates || {});
+    const avg = rv.length ? rv.reduce((a, b) => a + b, 0) / rv.length : null;
     let advice = '';
     if (fb.back === 'molestia') advice = 'Gracias por decirlo. Durante unos días te propondremos sesiones más suaves y apartaremos los ejercicios que te hayan molestado. Si las molestias se repiten o van a más, consúltalo con un fisioterapeuta antes de seguir.';
-    else if (fb.effort && fb.effort <= 2) advice = 'Te ha sobrado energía: la próxima vez sube un poco el peso o haz las repeticiones del rango alto.';
-    else if (fb.effort === 5) advice = 'Ha sido muy duro. La próxima vez baja un poco el peso o elige menos tiempo: progresar no es sufrir.';
-    else if (fb.effort) advice = 'Así es justo como tiene que ser. Mantén este nivel y sube poco a poco.';
+    else if (fb.back && avg !== null && avg <= 1.4) advice = 'Casi todo te ha resultado fácil: la próxima vez subiremos peso o tiempo donde toque.';
+    else if (fb.back && avg !== null && avg >= 2.6) advice = 'Ha sido una sesión dura. La próxima vez mantenemos los pesos; progresar no es sufrir.';
+    else if (fb.back) advice = 'Así es justo como tiene que ser. Seguimos subiendo poco a poco.';
     return `<section class="welcome fin">
       <div class="welcome-body">
         <div class="fin-badge" aria-hidden="true">${icon('check')}</div>
@@ -656,9 +683,7 @@
           <div><strong>${S.history.length + 1}</strong><span>sesiones en total</span></div>
         </div>
         <p class="lead small">${F.label}. Cada sesión cuenta: la constancia gana a la intensidad.</p>
-        <h2 class="h3 mt">¿Cómo te ha resultado?</h2>
-        <div class="seg wrap" role="radiogroup">${efforts.map(([v, l]) => `<button role="radio" aria-checked="${fb.effort === v}" class="seg-b ${fb.effort === v ? 'on' : ''}" data-action="fbeffort" data-v="${v}">${l}</button>`).join('')}</div>
-        <h2 class="h3 mt">¿Y la espalda?</h2>
+        <h2 class="h3 mt">¿Qué tal la espalda?</h2>
         <div class="seg" role="radiogroup">${backs.map(([v, l]) => `<button role="radio" aria-checked="${fb.back === v}" class="seg-b ${fb.back === v ? 'on' : ''}" data-action="fbback" data-v="${v}">${l}</button>`).join('')}</div>
         ${advice ? `<div class="card tip">${icon('info')}<p>${advice}</p></div>` : ''}
       </div>
@@ -1095,7 +1120,10 @@
         const was = mastered(id);
         const s2 = S.stats[id] = S.stats[id] || { n: 0, log: [] };
         s2.n++; s2.last = date;
-        if (weights[id]) s2.log = [...(s2.log || []), { w: weights[id], e: fb.effort, d: date }].slice(-6);
+        const r = (R.rates || {})[id] || null;
+        if (r || weights[id]) s2.log = [...(s2.log || []), { w: weights[id] || null, r, d: date }].slice(-6);
+        const ex = byId[id];
+        if (ex.type === 'time' && r) s2.plus = Math.max(-10, Math.min(ex.secs, (s2.plus || 0) + (r === 1 ? 10 : r === 3 ? -5 : 0)));
         const h = byId[byId[id].harder];
         if (!was && mastered(id) && h && hasEquip(h)) unlocked.push(h.name);
       });
@@ -1103,7 +1131,7 @@
       S.history.push({
         id: Date.now(), date: date + 'T' + new Date(R.startedAt).toTimeString().slice(0, 5),
         focus: R.routine.focus, minutes: R.routine.minutes, duration: Math.round((R.finishedAt - R.startedAt) / 1000),
-        exercises: R.done, skipped: R.skipped, effort: fb.effort, back: fb.back, pain: !!R.pain, weights,
+        exercises: R.done, skipped: R.skipped, rates: R.rates || {}, effort: fb.effort || ((rv) => rv.length ? Math.round(1 + (rv.reduce((x, y) => x + y, 0) / rv.length - 1) * 2) : null)(Object.values(R.rates || {})), back: fb.back, pain: !!R.pain, weights,
       });
       S.run = null; S.draft = null; pick = null; fb = { effort: null, back: null };
       save(); location.hash = '#/hoy';
@@ -1141,7 +1169,7 @@
       const b = sheetEl.querySelector('.video[data-yt]'); if (b) playVideo(b);
     },
     playvideo(el) { playVideo(el.closest('.video')); },
-    wset(el) { S.weights[curItem().id] = +el.dataset.v; save(); renderPlayer(); },
+    rate(el) { const R = S.run; if (!R.justDone) return; R.rates = R.rates || {}; R.rates[R.justDone] = +el.dataset.v; vibrate(15); save(); renderPlayer(); },
     saveroutine() {
       const src = routineSrc(); if (!src) return;
       openSheet(`<h2 class="h3">Guardar rutina</h2><p class="muted">Ponle un nombre para encontrarla rápido en Hoy.</p>

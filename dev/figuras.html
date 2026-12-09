@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>Galería de figuras (desarrollo)</title>
 <link rel="stylesheet" href="../css/styles.css">
-<style>body{padding:16px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:10px}.g>div{background:#fff;border:1px solid #ddd;border-radius:12px;padding:6px}.g p{font:600 12px system-ui;margin:0 0 4px}.ab{display:grid;grid-template-columns:1fr 1fr}</style>
+<style>body{padding:16px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.g>div{background:#fff;border:1px solid #ddd;border-radius:12px;padding:6px}.g p{font:600 12px system-ui;margin:0 0 4px}</style>
 </head><body>
-<p>Postura A | Postura B &nbsp; <button onclick="go(0)">Estático A/B</button> <button onclick="go(1)">Animado</button></p>
+<p><button onclick="go(0)">Postura final (fija)</button> <button onclick="go(1)">Animado</button></p>
 <div class="g" id="g"></div>
 <script src="../js/data.js"></script><script src="../js/figures.js"></script>
 <script>
 function go(anim){
   const g=document.getElementById('g');
-  const ids=window.DATA.EX.map(e=>e.id);
-  if(anim){ g.innerHTML=ids.map(id=>`<div><p>${id}</p>${FIG.svg(id)}</div>`).join(''); FIG.mount(g); return; }
-  g.innerHTML=ids.map(id=>`<div><p>${id}${FIG.has(id)?'':' — SIN FIGURA'}</p><div class="ab"><div class="fig" id="a-${id}"><svg viewBox="0 0 200 128"><g></g></svg></div><div class="fig" id="b-${id}"><svg viewBox="0 0 200 128"><g></g></svg></div></div></div>`).join('');
-  for(const id of ids){ if(!FIG.has(id)) continue; const d=FIG.P[id];
-    document.querySelector(`#a-${CSS.escape(id)} g`).innerHTML=FIG.draw(d,d.a);
-    document.querySelector(`#b-${CSS.escape(id)} g`).innerHTML=FIG.draw(d,d.b); }
+  const q=new URLSearchParams(location.search); const from=+(q.get('from')||0), n=+(q.get('n')||99);
+  const ids=window.DATA.EX.map(e=>e.id).slice(from,from+n);
+  g.innerHTML=ids.map((id,i)=>`<div><p>${from+i+1}. ${id}${FIG.has(id)?'':' — SIN FIGURA'}</p>${FIG.svg(id)}</div>`).join('');
+  if(anim){ FIG.mount(g); return; }
+  g.querySelectorAll('.fig').forEach(el=>{ const id=el.dataset.fig, d=FIG.P[id];
+    el.querySelector('g').innerHTML=FIG.draw(d,d.b,{ghost:d.a,zone:FIG.zoneOf(id)}); });
 }
 go(0);
 </script></body></html>

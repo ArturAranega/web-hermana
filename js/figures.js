@@ -137,8 +137,8 @@ window.FIG = (() => {
     },
     'press-suelo': {
       anchor: ['an', 130, 120],
-      a: on(SUPINE, { ua: 0, fa: 0 }),
-      b: on(SUPINE, { ua: 100, fa: 0 }),
+      a: on(SUPINE, { ua: 150, fa: 15 }),
+      b: on(SUPINE, { ua: 2, fa: 2 }),
       props: [{ type: 'db', at: 'ha' }],
     },
     'press-banda-pecho': {
@@ -328,7 +328,36 @@ window.FIG = (() => {
     return `<line class="f-db-bar" x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}"/>` +
       `<circle class="f-db" cx="${p1[0]}" cy="${p1[1]}" r="3.6"/><circle class="f-db" cx="${p2[0]}" cy="${p2[1]}" r="3.6"/>`;
   }
-  function draw(def, p) {
+  // Zona que se resalta: dónde debe notarlo
+  const HL_OVERRIDE = { talones: 'gemelo', 'flexor-cadera': 'flexor', 'isquio-banda': 'isquio', 'figura-4': 'gluteo', 'pecho-puerta': 'pecho', 'respiracion-9090': 'core', 'gato-camello': 'espalda', 'libro-abierto': 'espalda', 'postura-nino': 'espalda', 'bisagra-cadera': 'isquio', 'peso-muerto-rumano': 'isquio', 'curl-biceps': 'biceps', 'curl-martillo': 'biceps', 'triceps-banda': 'triceps', 'triceps-mancuerna': 'triceps' };
+  function zoneOf(id) {
+    if (HL_OVERRIDE[id]) return HL_OVERRIDE[id];
+    const ex = window.DATA && window.DATA.byId[id];
+    return ex ? ex.zones.find(z => z !== 'movilidad') : null;
+  }
+  const part = (a, b, k0, k1) => [[a[0] + (b[0] - a[0]) * k0, a[1] + (b[1] - a[1]) * k0], [a[0] + (b[0] - a[0]) * k1, a[1] + (b[1] - a[1]) * k1]];
+  function highlight(J, zone) {
+    const H = (a, b) => seg(a, b, 'f-hl');
+    switch (zone) {
+      case 'gluteo': return H(...part(J.hip, J.kn, -0.05, 0.35)) + H(...part(J.hip, J.sh, 0, 0.12));
+      case 'piernas': return H(...part(J.hip, J.kn, 0.1, 0.95));
+      case 'isquio': return H(...part(J.hip, J.kn, 0.05, 0.95));
+      case 'flexor': return H(...part(J.hip, J.kn, 0, 0.45)) + H(...part(J.hip, J.sh, 0, 0.2));
+      case 'gemelo': return H(...part(J.kn, J.an, 0.15, 0.8));
+      case 'espalda': return H(...part(J.hip, J.sh, 0.1, 0.95));
+      case 'core': return H(...part(J.hip, J.sh, 0.08, 0.6));
+      case 'pecho': return H(...part(J.hip, J.sh, 0.6, 0.98));
+      case 'hombros': return H(...part(J.sh, J.el, 0, 0.4));
+      case 'brazos': case 'biceps': case 'triceps': return H(...part(J.sh, J.el, 0.1, 0.95));
+      default: return '';
+    }
+  }
+  function silhouette(J, cls) {
+    return `<g class="${cls}">` + seg(J.hip, J.kn2, '') + seg(J.kn2, J.an2, '') + seg(J.sh, J.el2, '') + seg(J.el2, J.ha2, '') +
+      seg(J.hip, J.sh, 'f-trunk') + seg(J.hip, J.kn, '') + seg(J.kn, J.an, '') + seg(J.sh, J.el, '') + seg(J.el, J.ha, '') +
+      `<circle cx="${J.head[0].toFixed(1)}" cy="${J.head[1].toFixed(1)}" r="${L.HR}"/></g>`;
+  }
+  function draw(def, p, opt = {}) {
     const J = solve(p, p.anchor || def.anchor);
     const props = def.props || [];
     let back = `<line class="f-floor" x1="-60" y1="${FLOOR}" x2="260" y2="${FLOOR}"/>`;
@@ -353,10 +382,12 @@ window.FIG = (() => {
     const n = dir(p.t - 90); const c = (p.c || 0) * 2;
     const ctrl = [mid[0] + n[0] * c, mid[1] + n[1] * c];
     const far = seg(J.sh, J.el2, 'f-far') + seg(J.el2, J.ha2, 'f-far') + seg(J.hip, J.kn2, 'f-far') + seg(J.kn2, J.an2, 'f-far') + seg(J.an2, J.to2, 'f-far f-foot');
-    const body = `<path class="f-near" d="M${J.hip[0].toFixed(1)} ${J.hip[1].toFixed(1)} Q${ctrl[0].toFixed(1)} ${ctrl[1].toFixed(1)} ${J.sh[0].toFixed(1)} ${J.sh[1].toFixed(1)}"/>` +
+    const body = `<path class="f-near f-trunk" d="M${J.hip[0].toFixed(1)} ${J.hip[1].toFixed(1)} Q${ctrl[0].toFixed(1)} ${ctrl[1].toFixed(1)} ${J.sh[0].toFixed(1)} ${J.sh[1].toFixed(1)}"/>` +
       `<circle class="f-head" cx="${J.head[0].toFixed(1)}" cy="${J.head[1].toFixed(1)}" r="${L.HR}"/>`;
     const near = seg(J.hip, J.kn, 'f-near') + seg(J.kn, J.an, 'f-near') + seg(J.an, J.to, 'f-near f-foot') + seg(J.sh, J.el, 'f-near') + seg(J.el, J.ha, 'f-near');
-    return back + far + body + near + front;
+    const ghost = opt.ghost ? silhouette(solve(opt.ghost, opt.ghost.anchor || def.anchor), 'f-ghost') : '';
+    const hl = opt.zone ? highlight(J, opt.zone) : '';
+    return back + ghost + far + hl + body + near + front;
   }
 
   // ───── Animación ─────
@@ -377,10 +408,12 @@ window.FIG = (() => {
     for (const el of live) {
       if (!el.isConnected) { live.delete(el); continue; }
       const def = P[el.dataset.fig];
-      el.querySelector('g').innerHTML = draw(def, mix(def.a, def.b, phase(now + (+el.dataset.off || 0))));
+      el.querySelector('g').innerHTML = draw(def, mix(def.a, def.b, phase(now + (+el.dataset.off || 0))), { ghost: def.a, zone: zoneOf(el.dataset.fig) });
     }
     raf = live.size ? requestAnimationFrame(loop) : null;
   }
+  const ZONE_TXT_OF = id => FIG_ZT[zoneOf(id)] || '';
+  const FIG_ZT = { gluteo: 'glúteo', piernas: 'muslos', isquio: 'parte de atrás del muslo', flexor: 'parte delantera de la cadera', gemelo: 'gemelos', espalda: 'espalda', core: 'abdomen y zona media', pecho: 'pecho', hombros: 'hombros', brazos: 'espalda y brazos', biceps: 'bíceps', triceps: 'tríceps' };
   // Encuadre: ajusta la vista a lo que ocupa el movimiento (cuerpo y material), con el suelo abajo
   const boxes = {};
   function fit(id) {
@@ -393,7 +426,7 @@ window.FIG = (() => {
       if (pr.type === 'door' || pr.type === 'frame' || pr.type === 'wall') pts.push([pr.x, pr.y || 40]);
     }
     let x0 = Math.min(...pts.map(p => p[0])) - 10, x1 = Math.max(...pts.map(p => p[0])) + 10;
-    let y0 = Math.min(...pts.map(p => p[1])) - 12; const y1 = FLOOR + 6;
+    let y0 = Math.min(...pts.map(p => p[1])) - 16; const y1 = FLOOR + 6;
     let w = Math.max(x1 - x0, 140), h = y1 - y0;
     if (w / h < 200 / 128) w = h * 200 / 128; else h = w * 128 / 200;
     const cx = (x0 + x1) / 2;
@@ -401,13 +434,14 @@ window.FIG = (() => {
     return (boxes[id] = vb.join(' '));
   }
   function svg(id, label) {
-    return P[id] ? `<div class="fig" data-fig="${id}" role="img" aria-label="${label || 'Animación del ejercicio'}"><svg viewBox="${fit(id)}" aria-hidden="true"><g></g></svg></div>` : '';
+    const zt = ZONE_TXT_OF(id);
+    return P[id] ? `<div class="fig" data-fig="${id}" role="img" aria-label="${label || 'Animación del ejercicio'}"><svg viewBox="${fit(id)}" aria-hidden="true"><g></g></svg>${zt ? `<span class="fig-cap"><i></i>Lo notas en: ${zt}</span>` : ''}</div>` : '';
   }
   function mount(root) {
     root.querySelectorAll('.fig[data-fig]').forEach((el, i) => {
       const def = P[el.dataset.fig]; if (!def) return;
       el.dataset.off = i * 350;
-      if (reduce()) { el.querySelector('g').innerHTML = draw(def, def.b); return; }
+      if (reduce()) { el.querySelector('g').innerHTML = draw(def, def.b, { ghost: def.a, zone: zoneOf(el.dataset.fig) }); return; }
       live.add(el);
     });
     if (live.size && !raf) raf = requestAnimationFrame(loop);
@@ -415,7 +449,7 @@ window.FIG = (() => {
   // Miniatura fija (postura final), para listas
   function thumb(id) {
     const def = P[id]; if (!def) return '';
-    return `<span class="fig-thumb" aria-hidden="true"><svg viewBox="${fit(id)}"><g>${draw(def, def.b)}</g></svg></span>`;
+    return `<span class="fig-thumb" aria-hidden="true"><svg viewBox="${fit(id)}"><g>${draw(def, def.b, { zone: zoneOf(id) })}</g></svg></span>`;
   }
-  return { svg, mount, thumb, has: id => !!P[id], P, draw };
+  return { svg, mount, thumb, has: id => !!P[id], P, draw, zoneOf };
 })();
