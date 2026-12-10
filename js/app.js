@@ -230,7 +230,7 @@
   // ───────────────── Navegación ─────────────────
   const TABS = [['hoy', 'Hoy'], ['agenda', 'Agenda'], ['ejercicios', 'Ejercicios'], ['progreso', 'Progreso'], ['ajustes', 'Ajustes']];
   function renderNav(active) {
-    nav.innerHTML = `<div class="nav-brand"><span class="mark">${icon('heart')}</span><span>Tu entreno</span></div>` +
+    nav.innerHTML = `<div class="nav-brand"><img class="mark" src="icons/logo.svg" alt="" width="34" height="34"><span>Tu entreno</span></div>` +
       TABS.map(([k, l]) => `<a href="#/${k}" class="nav-item ${active === k ? 'on' : ''}" ${active === k ? 'aria-current="page"' : ''}>${icon(k)}<span>${l}</span></a>`).join('');
   }
 
@@ -264,7 +264,7 @@
        <p class="gift-msg">${esc(G.message).split('\n').join('<br>')}</p>
        ${G.from ? `<p class="gift-from">${esc(G.from)}</p>` : ''}</div>`] : [];
     return [...gift,
-      `<div class="welcome-art" aria-hidden="true"><span></span><span></span><span></span></div>
+      `<img class="welcome-logo" src="icons/logo.svg" alt="" width="132" height="132">
        <p class="eyebrow">Un regalo para ti</p>
        <h1 class="display">Tu entrenadora personal, en casa.</h1>
        <p class="lead">Rutinas a tu medida, con lo que ya tienes en casa. Y la primera vez que hagas cada ejercicio, te explicamos <em>por qué</em> lo haces y en qué te va a ayudar en tu día a día.</p>`,

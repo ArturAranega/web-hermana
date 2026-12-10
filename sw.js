@@ -1,6 +1,6 @@
 // Red primero (para recibir siempre la última versión) y caché como respaldo sin conexión.
-const CACHE = 'tu-entreno-v4';
-const CORE = ['./', 'index.html', 'css/styles.css', 'js/gift.js', 'js/data.js', 'js/videos.js', 'js/figures.js', 'js/app.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icon.svg', 'manifest.webmanifest'];
+const CACHE = 'tu-entreno-v5';
+const CORE = ['./', 'index.html', 'css/styles.css', 'js/gift.js', 'js/data.js', 'js/videos.js', 'js/figures.js', 'js/app.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icon.svg', 'icons/logo.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Bailarina">
+  <path d="M38.0 51.0 L39.2 50.3 L40.5 49.7 L41.7 49.2 L42.9 48.8 L44.2 48.4 L45.4 48.2 L46.6 48.0 L47.8 48.0 L48.9 48.0 L50.1 48.2 L51.3 48.4 L52.4 48.8 L53.6 49.2 L54.7 49.7 L55.9 50.3 L57.0 51.0 L63.0 61.0 L60.6 61.8 L58.3 62.5 L55.9 63.0 L53.6 63.4 L51.3 63.7 L49.0 63.9 L46.8 63.9 L44.5 63.8 L42.3 63.5 L40.0 63.1 L37.8 62.6 L35.6 61.9 L33.4 61.2 L31.3 60.2 L29.1 59.2 L27.0 58.0 Z" fill="#7357C9"/>
+  <g fill="none" stroke="#5B3BB0" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M52 31 Q46 41 47 54" stroke-width="11"/>
+    <path d="M47 55 Q50 74 49 94" stroke-width="6"/>
+    <path d="M46 55 Q27 53 7 37" stroke-width="6"/>
+    <path d="M51 31 Q36 13 60 7" stroke-width="5"/>
+    <path d="M52 32 Q68 37 86 27" stroke-width="5"/>
+  </g>
+  <circle cx="60" cy="20" r="6.5" fill="#5B3BB0"/>
+</svg>
