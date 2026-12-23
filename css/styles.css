@@ -163,7 +163,7 @@ body.immersive .main { padding-bottom: var(--s5); max-width: 640px; }
 .seg.wrap .seg-b { font-size: .8rem; line-height: 1.15; padding: 4px 2px; align-items: center; text-align: center; min-height: 52px; }
 .seg-b {
   min-height: 48px; border: 0; border-radius: 12px; background: transparent; cursor: pointer; font-weight: 650; color: var(--violet-800);
-  display: flex; align-items: baseline; justify-content: center; gap: 3px; padding: 0 8px;
+  display: flex; align-items: center; justify-content: center; gap: 3px; padding: 0 8px;
   transition: background-color var(--t) var(--ease-out), color var(--t), box-shadow var(--t);
 }
 .seg-b small { font-size: .75rem; font-weight: 550; opacity: .75; }
@@ -596,3 +596,15 @@ body.immersive .toast { bottom: calc(110px + var(--safe-b)); }
 /* Logo bailarina */
 .welcome-logo { display: block; width: 132px; height: 132px; margin: 0 0 var(--s3) -10px; animation: rise var(--t-slow) var(--ease-out) both; }
 @media (min-width: 900px) { .nav-brand .mark { background: var(--violet-50); padding: 2px; } }
+
+/* ───────── Valorar al final, instalar, avisos ───────── */
+.fin-rate { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s3); }
+.fin-rate li { display: grid; gap: 6px; }
+.fin-rate li > span { font-weight: 600; }
+.badge.warn { background: #FBE9DC; color: #8A4214; }
+.day:disabled { cursor: default; }
+.day:disabled:hover { background: none; }
+.day:disabled > .ic { visibility: hidden; }
+.welcome .install-steps { margin-top: var(--s5); }
+.welcome .install-steps ol { font-size: 1rem; gap: var(--s3); }
+@media (min-width: 700px) { .welcome .install-steps { grid-template-columns: 1fr; } }
