@@ -60,6 +60,25 @@ window.FIG = (() => {
       b: on(STAND, { t: 28, ua: 190, fa: 40, th: 100, sh: 195 }),
       props: [{ type: 'db', at: 'ha', vertical: true }],
     },
+    'sentadilla-minibanda': {
+      anchor: ['an', 100, 121],
+      a: on(STAND, { t: 3, ua: 120, fa: 60 }),
+      b: on(STAND, { t: 30, ua: 100, fa: 50, th: 100, sh: 195 }),
+      props: [{ type: 'mini', at: 'kn' }],
+    },
+    'peso-muerto-banda': {
+      anchor: ['an', 100, 121],
+      a: on(STAND, { t: 65, ua: 180, fa: 180, th: 162, sh: 184 }),
+      b: on(STAND, {}),
+      props: [{ type: 'bandPair', a: 'ha', b: 'an' }],
+    },
+    'curl-banda': { anchor: ['an', 100, 121], a: on(STAND, { ua: 182, fa: 172 }), b: on(STAND, { ua: 186, fa: 25 }), props: [{ type: 'bandPair', a: 'ha', b: 'an' }] },
+    'abduccion-pie': {
+      anchor: ['an2', 88, 121],
+      a: on(STAND, { ua: 172, fa: 176, ub: 215, fb: 250, th: 176, sh: 178, tf: 182, sf: 180 }),
+      b: on(STAND, { ua: 172, fa: 176, ub: 215, fb: 250, th: 148, sh: 150, tf: 182, sf: 180 }),
+      props: [{ type: 'chair', x: 40, w: 24, y: 99, back: 'left' }, { type: 'mini', at: 'kn', to: 'kn2' }],
+    },
     'peso-muerto-rumano': {
       anchor: ['an', 100, 121],
       a: on(STAND, {}),
@@ -329,7 +348,7 @@ window.FIG = (() => {
       `<circle class="f-db" cx="${p1[0]}" cy="${p1[1]}" r="3.6"/><circle class="f-db" cx="${p2[0]}" cy="${p2[1]}" r="3.6"/>`;
   }
   // Zona que se resalta: dónde debe notarlo
-  const HL_OVERRIDE = { talones: 'gemelo', 'flexor-cadera': 'flexor', 'isquio-banda': 'isquio', 'figura-4': 'gluteo', 'pecho-puerta': 'pecho', 'respiracion-9090': 'core', 'gato-camello': 'espalda', 'libro-abierto': 'espalda', 'postura-nino': 'espalda', 'bisagra-cadera': 'isquio', 'peso-muerto-rumano': 'isquio', 'curl-biceps': 'biceps', 'curl-martillo': 'biceps', 'triceps-banda': 'triceps', 'triceps-mancuerna': 'triceps' };
+  const HL_OVERRIDE = { talones: 'gemelo', 'flexor-cadera': 'flexor', 'isquio-banda': 'isquio', 'figura-4': 'gluteo', 'pecho-puerta': 'pecho', 'respiracion-9090': 'core', 'gato-camello': 'espalda', 'libro-abierto': 'espalda', 'postura-nino': 'espalda', 'bisagra-cadera': 'isquio', 'peso-muerto-rumano': 'isquio', 'curl-banda': 'biceps', 'curl-biceps': 'biceps', 'curl-martillo': 'biceps', 'triceps-banda': 'triceps', 'triceps-mancuerna': 'triceps' };
   function zoneOf(id) {
     if (HL_OVERRIDE[id]) return HL_OVERRIDE[id];
     const ex = window.DATA && window.DATA.byId[id];

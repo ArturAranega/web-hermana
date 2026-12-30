@@ -293,5 +293,35 @@ window.VIDEOS = {
   "title": "RESPIRACIÓN DIAFRAGMÁTICA EN 90/90",
   "channel": "AMAURI VILLALBA FISIO",
   "lang": "es"
+ },
+ "sentadilla-minibanda": {
+  "url": "https://www.youtube.com/watch?v=nDaEg9kXQvM",
+  "title": "Sentadilla con mini band abriendo rodillas",
+  "channel": "Diego Suazo Trainer",
+  "lang": "es"
+ },
+ "peso-muerto-banda": {
+  "url": "https://www.youtube.com/watch?v=fn3Ss1Gbeuk",
+  "title": "PESO MUERTO - con banda elástica",
+  "channel": "Laura María Castillo",
+  "lang": "es"
+ },
+ "curl-banda": {
+  "url": "https://www.youtube.com/watch?v=yop7qSNx6ts",
+  "title": "CURL DE BÍCEPS con Banda Elástica",
+  "channel": "Olwyn Kubebarz",
+  "lang": "es"
+ },
+ "abduccion-pie": {
+  "url": "https://www.youtube.com/watch?v=FseH7hYbQII",
+  "title": "TÉCNICA: Abducciones de cadera de pie con carga o banda",
+  "channel": "Aida Fitness Coach",
+  "lang": "es"
+ },
+ "_anclaje": {
+  "url": "https://www.youtube.com/watch?v=QBRvkgTjoUQ",
+  "title": "Cómo colocar el anclaje a puerta de forma segura",
+  "channel": "Dra. Beatriz Moreno",
+  "lang": "es"
  }
 };

@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { EQUIP, ZONES, ANCHOR, EX, byId, FOCUS, WARMUP, LEVELS } = window.DATA;
+  const { EQUIP, ZONES, BANDS, ANCHOR, EX, byId, FOCUS, WARMUP, LEVELS } = window.DATA;
   const KEY = 'entreno.v1';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
@@ -14,7 +14,7 @@
     seen: {}, weights: {}, plan: {}, history: [],
     last: { focus: null, minutes: 30 },
     draft: null, run: null,
-    stats: {}, program: null, saved: [], giftSeen: false, installHint: true,
+    stats: {}, program: null, saved: [], giftSeen: false, installHint: true, bands: {}, matSeen: false,
   };
   let S = load();
   function load() {
@@ -42,6 +42,12 @@
   const usesWeight = ex => ex.weighted && [...ex.equip, ...(ex.opt || [])].some(e => (e === 'mancuernas' || e === 'tobilleras') && S.equip[e]);
   const weightLabel = ex => isDb(ex) ? 'kg por mancuerna' : 'kg por tobillera';
   const isDb = ex => (ex.equip.includes('mancuernas') || (ex.opt || []).includes('mancuernas')) && S.equip.mancuernas;
+  // Bandas: qué juego usa y qué color toca (el índice va de más suave a más fuerte)
+  const bandSet = ex => ex.band == null ? null : ex.equip.includes('minibanda') ? 'minibanda' : 'bandas';
+  const bandTop = ex => ex.bandMax ?? BANDS[bandSet(ex)].length - 1;
+  const bandIdx = ex => Math.min(bandTop(ex), S.bands[ex.id] ?? ex.band);
+  const bandName = (ex, i = bandIdx(ex)) => BANDS[bandSet(ex)][i][0];
+  const bandTag = (ex, i = bandIdx(ex)) => `<span class="band-tag"><i style="background:${BANDS[bandSet(ex)][i][1]}"></i>${bandSet(ex) === 'minibanda' ? 'mini banda' : 'banda'} ${bandName(ex, i)}</span>`;
   const maxKg = ex => isDb(ex) ? 22 : 10;
   const doneOn = date => S.history.some(h => h.date.slice(0, 10) === date);
   const focusOf = k => FOCUS[k] || FOCUS.completo;
@@ -171,6 +177,46 @@
     if (L.length === 2 && L.every(l => l.w === w && l.r === 3)) return { down, txt: `Las dos últimas veces con ${w} kg te costó mucho.` };
     return null;
   }
+  // Entre un color y el siguiente hay mucho salto: solo se sube tras dos veces fáciles
+  function bandAdvice(ex) {
+    const b = bandIdx(ex); const all = st(ex.id).log || [];
+    const pa = st(ex.id).painAt;
+    if (pa && b > 0 && !all.some(l => l.d > pa)) return { to: b - 1, txt: 'La última vez te molestó, así que volvemos con un color más suave.' };
+    const L = all.filter(l => l.r && l.b === b).slice(-2);
+    if (b > 0 && L.length && L[L.length - 1].r === 3) return { to: b - 1, txt: `La última vez con la ${bandName(ex)} te costó mucho.` };
+    if (b < bandTop(ex) && L.length === 2 && L.every(l => l.r === 1)) return { to: b + 1, up: true, txt: `Dos veces fácil con la ${bandName(ex)}.` };
+    return null;
+  }
+  function autoBand(ex) {
+    const R = S.run; R.wApplied = R.wApplied || {};
+    if (R.wApplied[ex.id] !== undefined || R.set !== 1) return;
+    let msg = '';
+    if (S.bands[ex.id] == null) { S.bands[ex.id] = ex.band; msg = 'Color de partida. Si las últimas repeticiones salen fáciles, sube con +; si pierdes la postura, baja con −.'; }
+    else {
+      const a = bandAdvice(ex); const hold = a?.up ? holdWeights() : '';
+      if (a && hold) msg = hold.replace('el peso', 'el color');
+      else if (a) { S.bands[ex.id] = a.to; msg = `${a.txt} Hoy, la ${bandName(ex, a.to)}.`; }
+    }
+    R.wApplied[ex.id] = msg; save();
+  }
+  function bandStepper(ex) {
+    if (ex.bandFixed) return `<div class="weight"><span class="w-label">${bandSet(ex) === 'minibanda' ? 'Mini banda' : 'Banda larga'}</span><div class="band-now">${bandTag(ex)}</div></div>`;
+    autoBand(ex); const b = bandIdx(ex); const list = BANDS[bandSet(ex)];
+    return `<div class="weight">
+      <span class="w-label">${bandSet(ex) === 'minibanda' ? 'Mini banda' : 'Banda larga'}</span>
+      <div class="stepper">
+        <button class="icon-btn sm" data-action="b-" aria-label="Banda más suave" ${b === 0 ? 'disabled' : ''}>${icon('minus')}</button>
+        <output class="band-out"><i style="background:${list[b][1]}"></i>${list[b][0]}</output>
+        <button class="icon-btn sm" data-action="b+" aria-label="Banda más fuerte" ${b >= bandTop(ex) ? 'disabled' : ''}>${icon('plus')}</button>
+      </div>
+      <p class="w-hint">${S.run.wApplied[ex.id] || (b >= bandTop(ex) ? 'Es el color más fuerte que recomendamos en este ejercicio.' : 'Las 2 últimas repeticiones tienen que costar, pero salir bien.')}</p>
+    </div>`;
+  }
+  function stepB(d) {
+    const ex = byId[curItem().id];
+    S.bands[ex.id] = Math.max(0, Math.min(bandTop(ex), bandIdx(ex) + d)); save(); renderPlayer();
+  }
+
   function userLevel(gentle) {
     if (gentle || backFlag()) return 1;
     const ph = phaseNow();
@@ -275,11 +321,11 @@
     if (S.run?.finishedAt && r !== 'fin') { commitRun(); setTimeout(() => toast('Sesión guardada. ¡Bien hecho!'), 50); }
     if (S.onboarded && !S.run && (r === 'fin' || r === 'sesion')) { location.replace('#/hoy'); return; }
     if (!S.onboarded && r !== 'bienvenida') { location.replace('#/bienvenida'); return; }
-    const views = { bienvenida: vWelcome, hoy: vHoy, rutina: vRutina, antes: vAntes, sesion: vSesion, fin: vFin, agenda: vAgenda, ejercicios: vEjercicios, ejercicio: vEjercicio, progreso: vProgreso, ajustes: vAjustes, compartida: vCompartida };
+    const views = { bienvenida: vWelcome, hoy: vHoy, rutina: vRutina, antes: vAntes, sesion: vSesion, fin: vFin, agenda: vAgenda, ejercicios: vEjercicios, ejercicio: vEjercicio, progreso: vProgreso, ajustes: vAjustes, compartida: vCompartida, material: vMaterial };
     const v = views[r] || vHoy;
     const immersive = ['bienvenida', 'sesion', 'antes', 'fin'].includes(r);
     document.body.classList.toggle('immersive', immersive);
-    const tab = r === 'ejercicio' ? 'ejercicios' : r === 'rutina' || r === 'compartida' ? 'hoy' : r;
+    const tab = r === 'material' ? 'ajustes' : r === 'ejercicio' ? 'ejercicios' : r === 'rutina' || r === 'compartida' ? 'hoy' : r;
     renderNav(tab);
     app.innerHTML = v(arg);
     FIG.mount(app);
@@ -369,6 +415,8 @@
       ${phaseNow() ? `<a class="phase-pill" href="#/agenda">${icon('spark')}<span>Tu plan · semana ${phaseNow().week} de 8 · <strong>${phaseNow().label}</strong></span>${icon('chevron')}</a>` : ''}
       ${backFlag() ? `<div class="card tip warn">${icon('heart')}<p><strong>${backFlag().back === 'leve' ? 'Llevas un par de sesiones notando la espalda.' : 'Hace poco notaste molestias en la espalda.'}</strong> Hoy te proponemos algo suave y dejamos fuera los ejercicios que te molestaron. Si la molestia sigue o va a más, consúltalo con un fisioterapeuta.</p></div>` : ''}
 
+      ${!S.matSeen ? `<a class="resume card" href="#/material">${icon('info')}<span><strong>Conoce tu material</strong><small>Bandas, colores y anclaje de puerta, en 2 minutos</small></span>${icon('chevron')}</a>` : ''}
+
       <section class="builder card" aria-labelledby="b-time">
         <h2 id="b-time" class="h3">¿Cuánto tiempo tienes?</h2>
         <div class="seg" role="radiogroup" aria-label="Duración">
@@ -418,6 +466,7 @@
         <p>${F.goal}</p>
         <div class="chips">${Object.entries(zones).sort((a, b) => b[1] - a[1]).map(([z]) => `<span class="chip">${ZONES[z]}</span>`).join('')}</div>
       </div>
+      ${gearList(R.items)}
       ${blocks.map(([b, t, d]) => {
         const items = R.items.map((it, idx) => ({ it, idx })).filter(x => x.it.block === b);
         if (!items.length) return '';
@@ -431,6 +480,65 @@
         <button class="btn primary lg" data-action="start">${icon('play')} Empezar</button>
       </div>`;
   }
+  // Qué hay que sacar antes de empezar
+  function gearList(items) {
+    const out = []; const exs = items.map(i => byId[i.id]);
+    if (exs.some(e => usesWeight(e) && isDb(e))) out.push('Mancuernas');
+    for (const set of ['bandas', 'minibanda']) {
+      const idx = [...new Set(exs.filter(e => bandSet(e) === set).map(e => bandIdx(e)))].sort();
+      idx.forEach(i => out.push(`<span class="band-tag"><i style="background:${BANDS[set][i][1]}"></i>${set === 'bandas' ? 'banda' : 'mini banda'} ${BANDS[set][i][0]}</span>`));
+    }
+    if (exs.some(e => e.anchor)) out.push('Anclaje de puerta y asas');
+    if (exs.some(e => e.equip.includes('casa'))) out.push('Silla o sofá');
+    return out.length ? `<section class="card gear"><h2 class="h3">Prepara antes</h2><ul>${out.map(x => `<li>${x}</li>`).join('')}</ul><a href="#/material">Cómo se usa cada cosa</a></section>` : '';
+  }
+
+  // TU MATERIAL
+  function anchorGuide() {
+    return `<ol class="steps">
+        <li><strong>Une la banda al anclaje.</strong> Pasa una punta de la banda por la anilla de tela. Mete la otra punta por dentro de la primera y tira hasta que quede apretada.</li>
+        <li><strong>Coloca el anclaje.</strong> Abre la puerta, pasa la cinta por el hueco y deja la pelota al otro lado. Arriba del todo para tirar desde lo alto; por el lado de las bisagras para tirar a la altura del pecho.</li>
+        <li><strong>Cierra la puerta,</strong> mejor con llave, y avisa en casa para que nadie la abra.</li>
+        <li><strong>Colócate en el lado bueno:</strong> el lado desde el que la puerta se abre empujando. Así, al tirar, la aprietas contra el marco.</li>
+        <li><strong>Engancha las asas</strong> en la punta libre de la banda, si el ejercicio las usa.</li>
+        <li><strong>Da un tirón de prueba</strong> con la cara apartada antes de empezar.</li>
+      </ol>${videoBox({ id: '_anclaje', name: 'cómo colocar el anclaje', video: 'anclaje de puerta bandas elásticas' })}`;
+  }
+  function vMaterial() {
+    const scale = k => `<ol class="band-scale ${k}">${BANDS[k].map(([n, c]) => `<li><i style="background:${c}"></i><span>${n}</span></li>`).join('')}</ol><p class="scale-ends"><span>Más suave</span><span>Más fuerte</span></p>`;
+    return `<header class="page-head row"><button class="icon-btn" data-action="goback" aria-label="Volver">${icon('back')}</button>
+        <div><p class="eyebrow">Guía rápida</p><h1>Tu material</h1></div></header>
+      <div class="mat"><p class="lead">Qué es cada cosa, para qué sirve y cómo se usa. No hace falta aprendérselo: en cada ejercicio te diremos qué coger.</p>
+      <section class="card"><h2 class="h3">Bandas largas</h2>
+        <p>Son cinco lazos cerrados. <strong>Cuanto más ancha es la banda, más cuesta.</strong> Sirven para tirar, empujar y estirar.</p>
+        ${scale('bandas')}
+        <p>Empezarás con la amarilla y la roja. La morada y la verde son muy fuertes: déjalas guardadas hasta que la app te las proponga.</p></section>
+      <section class="card"><h2 class="h3">Lo que viene con ellas</h2>
+        <ul class="mat-list">
+          <li><strong>Asas (2).</strong> Se enganchan en la punta de la banda para agarrarla mejor.</li>
+          <li><strong>Anclaje de puerta.</strong> Una cinta con una pelota: sujeta la banda a una puerta cerrada.</li>
+          <li><strong>Correas de tobillo.</strong> Para enganchar la banda al pie. No pesan y tus rutinas no las necesitan.</li>
+          <li><strong>Bolsa.</strong> Para guardarlo todo lejos del sol.</li>
+        </ul></section>
+      <section class="card" id="anclaje"><h2 class="h3">Montar la banda en la puerta</h2>${anchorGuide()}</section>
+      <section class="card"><h2 class="h3">Mini bandas de tela</h2>
+        <p>Son cortas y van alrededor de las piernas, <strong>justo por encima de las rodillas</strong>. Despiertan los glúteos, que son los que descargan tu espalda.</p>
+        ${scale('minibanda')}
+        <p class="muted small">Cada banda lleva una etiqueta con su resistencia. Si no coincide con este orden, haz caso a la etiqueta.</p>
+        <p>Póntelas planas, sin arrugas. Si se enrollan, súbelas un poco hacia el muslo.</p></section>
+      <section class="card"><h2 class="h3">Mancuernas</h2>
+        <p>Aguantan hasta 22 kg, pero <strong>empezarás con muy poco peso</strong>. La app te propone uno en cada ejercicio y lo sube cuando te resulta fácil.</p>
+        <p>Si son de discos, comprueba antes de cada ejercicio que los cierres están bien apretados. Para dejarlas en el suelo, dobla las rodillas y la cadera, no la espalda.</p></section>
+      <section class="card tip warn">${icon('alert')}<div><h2 class="h3">Antes de cada sesión</h2>
+        <ul class="mat-list">
+          <li>Mira y toca la banda. Si tiene un corte, una grieta o una zona blanquecina, tírala: puede romperse.</li>
+          <li>No la sueltes nunca cuando esté tensa, ni la estires apuntando a la cara.</li>
+          <li>Si la pisas, que quede en el centro del pie, con zapatillas.</li>
+          <li>Las bandas largas son de látex: si eres alérgica, no las uses y desmárcalas en Ajustes.</li>
+        </ul></div></section>
+      <div class="btn-row"><button class="btn primary lg block" data-action="matok">Entendido</button></div></div>`;
+  }
+
   function presc(it) {
     const ex = byId[it.id];
     const side = ex.perSide ? ' por lado' : '';
@@ -446,7 +554,7 @@
       <a href="#/ejercicio/${ex.id}" class="ex-main">
         ${FIG.thumb(ex.id)}
         <span class="ex-txt"><span class="ex-name">${esc(ex.name)}${painRecent(ex.id) ? '<span class="badge warn">Te molestó</span>' : isNew ? '<span class="badge">Nuevo</span>' : ''}</span>
-        <span class="ex-meta">${presc(it)}${w}</span></span>
+        <span class="ex-meta">${presc(it)}${w}</span>${ex.band != null ? bandTag(ex) : ''}</span>
       </a>
       ${editable ? `<div class="ex-tools">
         <button class="icon-btn sm" data-action="swap" data-i="${idx}" aria-label="Cambiar ${esc(ex.name)} por otro ejercicio">${icon('swap')}</button>
@@ -534,7 +642,7 @@
              ${ready ? `<p class="side"><strong>${R.phase === 'switch' ? 'Cambia de lado' : 'Colócate'}</strong></p>` : sideTxt ? `<p class="side">${sideTxt}</p>` : ''}`
           : `<div class="big-reps">${esc(String(it.reps).replace(/\s*\(.*\)/, ''))}<small>${ex.perSide ? 'reps por lado' : /pasos/.test(it.reps) ? '' : 'repeticiones'}</small></div>
              ${holdSecs(it.reps) ? `<p class="side">Aguanta ${holdSecs(it.reps)} s cada repetición</p>` : ''}`}
-        ${usesWeight(ex) ? weightStepper(ex) : ''}
+        ${usesWeight(ex) ? weightStepper(ex) : ''}${ex.band != null ? bandStepper(ex) : ''}
       </div>`;
     }
 
@@ -558,7 +666,7 @@
       <div class="p-body">
         <p class="eyebrow">${blockName}</p>
         <h1 class="p-title">${esc(ex.name)}</h1>
-        <div class="p-zones">${ex.zones.map(z => `<span class="chip sm">${ZONES[z]}</span>`).join('')}</div>
+        <div class="p-zones">${ex.zones.map(z => `<span class="chip sm">${ZONES[z]}</span>`).join('')}${ex.band != null && R.phase !== 'rest' ? `<span class="chip sm">${bandTag(ex)}</span>` : ''}</div>
         ${R.phase !== 'rest' ? FIG.svg(ex.id, 'Animación de ' + ex.name) : ''}
         ${center}
         ${R.phase !== 'rest' ? expl : ''}
@@ -632,7 +740,7 @@
     return `<div class="ex-why"><h3>Para qué sirve</h3><p>${esc(ex.why)}</p></div>
       <div class="ex-daily"><h3>En tu día a día</h3><p>${esc(ex.daily)}</p></div>
       <div><h3>Cómo se hace</h3><ol class="steps">${ex.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-      ${ex.anchor ? `<p class="anchor">${esc(ANCHOR[ex.anchor])} ${esc(ANCHOR.nota)}</p>` : ''}</div>
+      ${ex.anchor ? `<p class="anchor"><strong>En la puerta:</strong> ${esc(ANCHOR[ex.anchor])} ${esc(ANCHOR.nota)}</p><button class="btn text" data-action="anchorhelp">${icon('info')} Cómo se monta, paso a paso</button>` : ''}</div>
       <div><h3>Qué debes notar</h3><p>${esc(ex.feel)}</p></div>
       <div><h3>Cuidado con</h3><ul class="mist">${ex.mistakes.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>
       <div class="back-note">${icon('heart')}<p><strong>Tu espalda:</strong> ${esc(ex.back)}</p></div>`;
@@ -909,7 +1017,7 @@
       <div class="detail-media">${FIG.svg(ex.id, 'Animación de ' + ex.name)}${videoBox(ex)}</div>
       ${st(ex.id).n ? `<p class="muted small">Lo has hecho ${st(ex.id).n} ${st(ex.id).n === 1 ? 'vez' : 'veces'}${mastered(ex.id) && ex.harder && byId[ex.harder] ? ` · ya lo dominas: puedes probar <a href="#/ejercicio/${ex.harder}">${esc(byId[ex.harder].name)}</a>` : ''}.</p>` : ''}
       <article class="card detail">${explainFull(ex)}
-        <div><h3>Dosis recomendada</h3><p>${presc({ ...ex, sets: ex.sets })}${ex.rest ? ` · descanso ${ex.rest} s` : ''}</p></div>
+        <div><h3>Dosis recomendada</h3><p>${presc({ ...ex, sets: ex.sets })}${ex.rest ? ` · descanso ${ex.rest} s` : ''}</p>${ex.band != null ? `<p>${S.bands[ex.id] == null ? 'Empieza con la' : 'Ahora usas la'} ${bandTag(ex)}</p>` : ''}</div>
       </article>
       ${(ex.easier || ex.harder) ? `<div class="variants">${variant('easier', 'Versión más fácil')}${variant('harder', 'Siguiente paso')}</div>` : ''}`;
   }
@@ -1020,6 +1128,7 @@
         <h2 class="h3">Mi material</h2>
         <p class="muted">Las rutinas solo usan lo que marques. Tu cuerpo, una silla y el sofá siempre cuentan.</p>
         <div class="toggles">${equipToggles()}</div>
+        <a class="btn secondary block mt" href="#/material">${icon('info')} Qué es cada cosa y cómo se usa</a>
       </section>
       <section class="card">
         <h2 class="h3">Mi nivel</h2>
@@ -1191,6 +1300,9 @@
     },
     pain() { painSheet(); },
     'w+'() { stepW(+1); }, 'w-'() { stepW(-1); },
+    'b+'() { stepB(+1); }, 'b-'() { stepB(-1); },
+    anchorhelp() { openSheet(`<h2 class="h3">Cómo montar la banda en la puerta</h2>${anchorGuide()}<button class="btn primary block mt" data-action="closesheet">Entendido</button>`); },
+    matok() { S.matSeen = true; save(); location.hash = '#/hoy'; },
     quit() {
       const n = S.run.done.length;
       openSheet(`<h2 class="h3">¿Lo dejamos aquí?</h2>
@@ -1334,6 +1446,7 @@
     if (!R || !R.done.length) { S.run = null; save(); return unlocked; }
     const weights = {}; R.done.forEach(id => { if (S.weights[id] && usesWeight(byId[id])) weights[id] = S.weights[id]; });
     const date = iso(new Date(R.startedAt));
+    const bands = {}; R.done.forEach(id => { if (byId[id].band != null && !byId[id].bandFixed) bands[id] = bandIdx(byId[id]); });
     const main = new Set(R.routine.items.filter(x => x.block === 'main').map(x => x.id));
     const rates = R.rates || {};
     R.done.forEach(id => {
@@ -1342,7 +1455,7 @@
       s2.n++; s2.last = date;
       if (main.has(id)) s2.m = (s2.m || 0) + 1;
       const r = rates[id] || null;
-      if (r || weights[id]) s2.log = [...(s2.log || []), { w: weights[id] || null, r, d: date }].slice(-6);
+      if (r || weights[id]) s2.log = [...(s2.log || []), { w: weights[id] || null, b: bands[id] ?? null, r, d: date }].slice(-6);
       if (ex.type === 'time' && r) s2.plus = Math.max(-10, Math.min(ex.secs, (s2.plus || 0) + (r === 1 ? 10 : r === 3 ? -5 : 0)));
       const h = byId[ex.harder];
       if (!was && mastered(id) && h && hasEquip(h)) unlocked.push(h.name);
@@ -1353,7 +1466,7 @@
       id: Date.now(), date: date + 'T' + new Date(R.startedAt).toTimeString().slice(0, 5),
       focus: R.routine.focus, minutes: R.routine.minutes, duration: Math.round((R.active || (R.finishedAt || Date.now()) - R.startedAt) / 1000),
       exercises: R.done, skipped: R.skipped, rates, effort: rv.length ? Math.round(1 + (rv.reduce((x, y) => x + y, 0) / rv.length - 1) * 2) : null,
-      back: R.back || null, pain: !!R.pain, weights,
+      back: R.back || null, pain: !!R.pain, weights, bands,
     });
     S.run = null; S.draft = null; pick = null; save();
     return unlocked;

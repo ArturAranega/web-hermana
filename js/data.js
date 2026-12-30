@@ -7,8 +7,8 @@ window.DATA = (() => {
     cuerpo:     { label: 'Tu propio cuerpo', always: true },
     casa:       { label: 'Silla, sofá o escalón', always: true },
     mancuernas: { label: 'Mancuernas' },
-    bandas:     { label: 'Bandas con asas' },
-    minibanda:  { label: 'Mini bandas' },
+    bandas:     { label: 'Bandas largas' },
+    minibanda:  { label: 'Mini bandas de tela' },
     tobilleras: { label: 'Tobilleras con peso' },
   };
 
@@ -17,10 +17,16 @@ window.DATA = (() => {
     pecho: 'Pecho', hombros: 'Hombros', brazos: 'Brazos', movilidad: 'Movilidad',
   };
 
+  // De más suave a más fuerte. En las largas, cuanto más ancha es la banda, más cuesta.
+  const BANDS = {
+    bandas: [['amarilla', '#F2B705'], ['roja', '#D9363E'], ['negra', '#26222E'], ['morada', '#5B3A9E'], ['verde', '#3E9B45']],
+    minibanda: [['menta', '#7FDCC0'], ['rosa', '#E58BB5'], ['lila', '#B98AE0'], ['gris', '#A3A3A8'], ['negra', '#26222E']],
+  };
+
   const ANCHOR = {
-    alto: 'Ancla la banda en la parte alta de la puerta.',
-    medio: 'Ancla la banda en la puerta a la altura del pecho.',
-    nota: 'Seguridad: cierra la puerta (mejor con llave) y colócate en el lado desde el que se abre empujando. Así, al tirar, la presionas contra el marco y no puede abrirse.',
+    alto: 'Pon el anclaje arriba del todo: la pelota, al otro lado de la puerta y por encima del borde.',
+    medio: 'Pon el anclaje a la altura del pecho, por el lado de las bisagras: la pelota, al otro lado de la puerta.',
+    nota: 'Cierra la puerta (mejor con llave) y colócate en el lado desde el que se abre empujando: así, al tirar, la aprietas contra el marco. Da un tirón de prueba antes de empezar.',
   };
 
   // type: 'reps' -> reps es texto ("10–12"); 'time' -> secs
@@ -94,7 +100,7 @@ window.DATA = (() => {
     },
     {
       id: 'puente-minibanda', name: 'Puente de glúteo con mini banda', zones: ['gluteo', 'core'], pattern: 'gluteo',
-      equip: ['minibanda'], level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 45, easier: 'puente-gluteo', harder: 'hip-thrust',
+      equip: ['minibanda'], band: 1, level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 45, easier: 'puente-gluteo', harder: 'hip-thrust',
       why: 'Es el puente de siempre, pero la banda obliga a trabajar también el glúteo medio, que estabiliza la pelvis.',
       daily: 'Caminar con la cadera estable y que las rodillas no se te vayan hacia dentro al subir escaleras.',
       steps: [
@@ -142,7 +148,7 @@ window.DATA = (() => {
     },
     {
       id: 'almeja', name: 'Almeja con mini banda', zones: ['gluteo'], pattern: 'abduccion',
-      equip: ['minibanda'], level: 1, type: 'reps', reps: '12–15', perSide: true, sets: 2, rest: 30,
+      equip: ['minibanda'], band: 0, level: 1, type: 'reps', reps: '12–15', perSide: true, sets: 2, rest: 30,
       why: 'Fortalece el glúteo medio, el músculo que mantiene la pelvis nivelada y estable.',
       daily: 'Caminar sin que la cadera se "caiga" hacia un lado y tener las rodillas estables al bajar escaleras.',
       steps: [
@@ -158,7 +164,7 @@ window.DATA = (() => {
     },
     {
       id: 'paso-lateral', name: 'Paso lateral con mini banda', zones: ['gluteo', 'piernas'], pattern: 'abduccion',
-      equip: ['minibanda'], level: 1, type: 'reps', reps: '10 pasos', perSide: true, sets: 2, rest: 30,
+      equip: ['minibanda'], band: 0, level: 1, type: 'reps', reps: '10 pasos', perSide: true, sets: 2, rest: 30,
       why: 'Activa el glúteo medio de pie, en la misma posición en la que lo usas al caminar.',
       daily: 'Rodillas y caderas estables al andar, al bajar escaleras o en terreno irregular.',
       steps: [
@@ -221,6 +227,72 @@ window.DATA = (() => {
       mistakes: ['Que las rodillas se vayan hacia dentro.', 'Levantar los talones.', 'Dejarte caer en la silla.'],
       back: 'Pecho orgulloso y espalda larga. Inclinarte un poco hacia delante es normal y correcto.',
       video: 'sentadilla a la silla técnica correcta',
+    },
+    {
+      id: 'sentadilla-minibanda', name: 'Sentadilla con mini banda', zones: ['piernas', 'gluteo'], pattern: 'sentadilla',
+      equip: ['minibanda'], band: 1, level: 1, type: 'reps', reps: '10–12', sets: 3, rest: 60,
+      easier: 'sentadilla-silla',
+      why: 'La banda empuja tus rodillas hacia dentro y tú tienes que evitarlo: aprendes a bajar con las rodillas bien colocadas y el glúteo trabaja más.',
+      daily: 'Sentarte, levantarte y agacharte con las rodillas firmes.',
+      steps: [
+        'Ponte la mini banda justo por encima de las rodillas, plana y sin que se enrolle.',
+        'De pie, con los pies a la anchura de los hombros y las puntas un poco hacia fuera. Separa las rodillas hasta tensar la banda.',
+        'Baja llevando la cadera atrás, como si te sentaras, y con las rodillas siempre hacia fuera.',
+        'Baja solo hasta donde la espalda siga recta. Sube empujando el suelo con todo el pie.',
+      ],
+      feel: 'Muslos y glúteos, también por la parte de fuera.',
+      mistakes: ['Dejar que la banda te cierre las rodillas.', 'Levantar los talones.'],
+      back: 'Si abajo se te redondea la espalda, baja menos. Puedes poner una silla detrás como tope.',
+      video: 'sentadilla con mini banda en las rodillas técnica',
+    },
+    {
+      id: 'peso-muerto-banda', name: 'Peso muerto con banda', zones: ['gluteo', 'piernas'], pattern: 'bisagra',
+      equip: ['bandas'], band: 1, bandMax: 4, level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 60,
+      easier: 'bisagra-cadera',
+      why: 'Es la bisagra de cadera con resistencia. La banda casi no tira cuando estás agachada y tira más arriba, donde el glúteo es más fuerte: por eso es amable con la espalda.',
+      daily: 'Recoger cosas del suelo usando la cadera y no la espalda.',
+      steps: [
+        'Pisa el centro de la banda con los dos pies, a la anchura de las caderas. Quedan dos puntas: coge una con cada mano.',
+        'Rodillas un poco flojas. Lleva la cadera hacia atrás, como si cerraras una puerta con el culo, con la espalda recta.',
+        'Baja las manos por delante de las piernas hasta que notes tensión detrás de los muslos.',
+        'Sube apretando los glúteos hasta quedarte recta, sin echarte hacia atrás.',
+      ],
+      feel: 'Glúteos y parte de atrás de los muslos.',
+      mistakes: ['Doblar la espalda en vez de la cadera.', 'Pisar la banda con la punta: tiene que quedar en el centro del pie para que no se escape.'],
+      back: 'Si lo notas en la lumbar, baja menos. La espalda va larga y quieta de principio a fin.',
+      video: 'peso muerto con banda elástica técnica',
+    },
+    {
+      id: 'curl-banda', name: 'Curl de bíceps con banda', zones: ['brazos'], pattern: 'biceps',
+      equip: ['bandas'], band: 0, bandMax: 2, level: 1, type: 'reps', reps: '12–15', sets: 2, rest: 45,
+      why: 'Fortalece el bíceps con una resistencia que aumenta poco a poco, muy suave para los codos.',
+      daily: 'Llevar bolsas o coger a un niño en brazos.',
+      steps: [
+        'Pisa una punta de la banda con el centro de los dos pies y coge la otra punta con las dos manos, palmas hacia delante.',
+        'Codos pegados a los costados. Si la banda está floja, separa más los pies.',
+        'Dobla los codos y sube las manos hacia los hombros, sin mover los codos.',
+        'Baja despacio, en unos 3 segundos.',
+      ],
+      feel: 'La parte de delante del brazo.',
+      mistakes: ['Balancear el cuerpo para subir.', 'Dejar que la banda baje de golpe.'],
+      back: 'Glúteos y abdomen firmes: si tienes que echarte atrás, usa un color más suave.',
+      video: 'curl de bíceps con banda elástica cerrada',
+    },
+    {
+      id: 'abduccion-pie', name: 'Abducción de pie con mini banda', zones: ['gluteo'], pattern: 'abduccion',
+      equip: ['minibanda', 'casa'], band: 0, level: 1, type: 'reps', reps: '12', perSide: true, sets: 2, rest: 30,
+      why: 'Trabaja el glúteo medio de las dos piernas a la vez: una se mueve y la otra te sostiene.',
+      daily: 'Equilibrio a la pata coja, caminar con la cadera estable y controlar mejor la cadera al bailar.',
+      steps: [
+        'Ponte la mini banda por encima de las rodillas y apoya una mano en el respaldo de una silla.',
+        'Pasa el peso a una pierna, con la rodilla un poco floja.',
+        'Separa la otra pierna hacia el lado, con la punta del pie mirando al frente. El movimiento es pequeño.',
+        'Vuelve despacio sin perder la tensión. Termina un lado y cambia.',
+      ],
+      feel: 'La parte de fuera de los dos glúteos.',
+      mistakes: ['Inclinar el tronco hacia el lado contrario.', 'Girar la punta del pie hacia el techo.'],
+      back: 'Tronco alto y pelvis nivelada. Si necesitas inclinarte, abre menos.',
+      video: 'abducción de cadera de pie con mini banda',
     },
     {
       id: 'sentadilla-goblet', name: 'Sentadilla goblet', zones: ['piernas', 'gluteo', 'core'], pattern: 'sentadilla',
@@ -338,14 +410,14 @@ window.DATA = (() => {
     },
     {
       id: 'remo-banda', name: 'Remo con banda', zones: ['espalda', 'brazos'], pattern: 'tiron',
-      equip: ['bandas'], anchor: 'medio', level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 45,
+      equip: ['bandas'], anchor: 'medio', band: 1, bandMax: 3, level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 45,
       why: 'Fortalece los músculos que sujetan los hombros atrás y la espalda erguida.',
       daily: 'Postura recta delante del ordenador y fuerza para tirar de cosas hacia ti.',
       steps: [
-        'Ancla la banda en la puerta a la altura del pecho y colócate de cara a ella.',
-        'Brazos estirados al frente y un paso atrás hasta que haya tensión.',
-        'Tira llevando los codos atrás, pegados al cuerpo, y junta los omóplatos.',
-        'Vuelve despacio, sin que la banda te arrastre.',
+        "Sujeta una punta de la banda al anclaje, a la altura del pecho, y engancha las dos asas en la otra punta.",
+        "De cara a la puerta, coge un asa con cada mano y da pasos atrás hasta que, con los brazos estirados, la banda esté tensa.",
+        "Tira llevando los codos atrás, pegados al cuerpo, y junta los omóplatos. Aguanta 1 segundo.",
+        "Vuelve despacio, en unos 3 segundos, sin que la banda te arrastre.",
       ],
       feel: 'Entre los omóplatos y la parte de atrás de los hombros.',
       mistakes: ['Echarte hacia atrás con el cuerpo.', 'Subir los hombros.'],
@@ -354,14 +426,14 @@ window.DATA = (() => {
     },
     {
       id: 'face-pull', name: 'Face pull con banda', zones: ['espalda', 'hombros'], pattern: 'postural',
-      equip: ['bandas'], anchor: 'alto', level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 45,
+      equip: ['bandas'], anchor: 'alto', band: 0, bandMax: 2, level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 45,
       why: 'Fortalece la parte de atrás de los hombros y los músculos entre los omóplatos. Es el antídoto contra los hombros caídos hacia delante.',
       daily: 'Menos tensión en el cuello y mejor postura sentada.',
       steps: [
-        'Ancla la banda un poco por encima de la altura de la cara.',
-        'Agárrala con las palmas mirando hacia abajo y da un paso atrás.',
-        'Tira hacia la cara separando las manos y con los codos altos.',
-        'Termina como si enseñaras los bíceps ("doble bíceps"). Vuelve despacio.',
+        "Sujeta una punta de la banda al anclaje, arriba de la puerta. Sin asas: coge la otra punta metiendo las manos en el lazo, una a cada lado.",
+        "Palmas hacia abajo, brazos estirados al frente y un par de pasos atrás hasta que haya tensión.",
+        "Tira hacia la cara separando las manos y con los codos altos.",
+        "Termina como si enseñaras los dos bíceps y vuelve despacio.",
       ],
       feel: 'La parte de atrás de los hombros y entre los omóplatos.',
       mistakes: ['Bajar los codos.', 'Echar el cuello hacia delante.'],
@@ -370,14 +442,14 @@ window.DATA = (() => {
     },
     {
       id: 'pull-apart', name: 'Apertura con banda', zones: ['espalda', 'hombros'], pattern: 'postural',
-      equip: ['bandas'], level: 1, type: 'reps', reps: '15', sets: 2, rest: 30,
+      equip: ['bandas'], band: 0, bandMax: 1, level: 1, type: 'reps', reps: '15', sets: 2, rest: 30,
       why: 'Activa los músculos de la postura (parte alta de la espalda y de atrás del hombro) en poco tiempo.',
       daily: 'Contrarresta las horas de móvil y ordenador.',
       steps: [
-        'De pie, sujeta la banda por el tubo con los brazos estirados delante, a la altura de los hombros.',
-        'Separa las manos hasta que la banda toque el pecho, juntando los omóplatos.',
-        'Vuelve despacio.',
-        'Si cuesta mucho, coge la banda más abierta.',
+        "De pie, estira los brazos delante a la altura de los hombros. Sujeta una sola tira de la banda, con las manos a la anchura de los hombros; la otra tira cuelga suelta.",
+        "Separa las manos hasta que la banda se acerque al pecho, juntando los omóplatos.",
+        "Vuelve despacio.",
+        "Si cuesta mucho, coge la banda con las manos más separadas; si es fácil, más juntas.",
       ],
       feel: 'Entre los omóplatos.',
       mistakes: ['Subir los hombros hacia las orejas.', 'Doblar los codos en exceso.'],
@@ -386,14 +458,14 @@ window.DATA = (() => {
     },
     {
       id: 'jalon-banda', name: 'Jalón con banda', zones: ['espalda', 'brazos'], pattern: 'tiron-vertical',
-      equip: ['bandas'], anchor: 'alto', level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 45,
+      equip: ['bandas'], anchor: 'alto', band: 1, bandMax: 3, level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 45,
       why: 'Trabaja el dorsal, el músculo grande de la espalda que tira hacia abajo y estabiliza la columna.',
       daily: 'Bajar maletas del altillo o tirar de algo desde arriba.',
       steps: [
-        'Ancla la banda en la parte alta de la puerta.',
-        'De rodillas o sentada mirando a la puerta, con los brazos arriba y la banda tensa.',
-        'Tira llevando los codos hacia abajo y a los costados, como si los metieras en los bolsillos traseros.',
-        'Vuelve despacio con los brazos arriba.',
+        "Sujeta una punta de la banda al anclaje, arriba de la puerta, y engancha las dos asas en la otra punta.",
+        "De rodillas sobre algo blando, mirando a la puerta, coge un asa con cada mano con los brazos arriba. Aléjate hasta que la banda esté tensa.",
+        "Tira llevando los codos hacia abajo y a los costados, como si los metieras en los bolsillos de atrás.",
+        "Vuelve despacio hasta tener los brazos arriba.",
       ],
       feel: 'Los costados de la espalda, debajo de las axilas.',
       mistakes: ['Echarte hacia atrás.', 'Subir los hombros.'],
@@ -468,14 +540,14 @@ window.DATA = (() => {
     },
     {
       id: 'press-banda-pecho', name: 'Press de pecho con banda', zones: ['pecho', 'brazos'], pattern: 'empuje',
-      equip: ['bandas'], anchor: 'medio', level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 45,
+      equip: ['bandas'], anchor: 'medio', band: 0, bandMax: 2, level: 1, type: 'reps', reps: '12–15', sets: 3, rest: 45,
       why: 'Fortalece el pecho de pie, a la vez que el core estabiliza.',
       daily: 'Empujar puertas, carros o cualquier cosa que tengas delante.',
       steps: [
-        'Ancla la banda a la altura del pecho y ponte de espaldas a la puerta.',
-        'Un pie un poco adelantado. Manos a la altura del pecho y codos a unos 45°.',
-        'Empuja al frente hasta estirar los brazos.',
-        'Vuelve despacio.',
+        "Sujeta una punta de la banda al anclaje, a la altura del pecho, y engancha las dos asas en la otra punta.",
+        "Ponte de espaldas a la puerta y métete dentro del lazo: una tira pasa por cada lado del cuerpo, por debajo de los brazos.",
+        "Coge un asa con cada mano a la altura del pecho, con los codos a unos 45°, y da un paso adelante hasta que haya tensión. Deja un pie un poco adelantado.",
+        "Empuja al frente hasta estirar los brazos y vuelve despacio.",
       ],
       feel: 'Pecho y tríceps.',
       mistakes: ['Inclinarte hacia delante para empujar.', 'Arquear la espalda.'],
@@ -550,14 +622,14 @@ window.DATA = (() => {
     },
     {
       id: 'triceps-banda', name: 'Extensión de tríceps con banda', zones: ['brazos'], pattern: 'triceps',
-      equip: ['bandas'], anchor: 'alto', level: 1, type: 'reps', reps: '12–15', sets: 2, rest: 45,
+      equip: ['bandas'], anchor: 'alto', band: 0, bandMax: 2, level: 1, type: 'reps', reps: '12–15', sets: 2, rest: 45,
       why: 'Fortalece la parte de atrás del brazo, que es la que empuja.',
       daily: 'Levantarte de una silla con los brazos o empujar algo pesado.',
       steps: [
-        'Ancla la banda arriba y ponte de cara a la puerta.',
-        'Codos pegados a los costados, doblados a 90°.',
-        'Estira los brazos hacia abajo sin mover los codos.',
-        'Vuelve despacio a 90°.',
+        "Sujeta una punta de la banda al anclaje, arriba de la puerta, y engancha las dos asas en la otra punta.",
+        "De cara a la puerta y cerca de ella, coge un asa con cada mano. Codos pegados a los costados y doblados a 90°.",
+        "Estira los brazos hacia abajo sin mover los codos.",
+        "Vuelve despacio a 90°. Si la banda se queda floja, aléjate un paso.",
       ],
       feel: 'La parte de atrás del brazo.',
       mistakes: ['Que los codos se separen del cuerpo.', 'Inclinarte encima de la banda.'],
@@ -680,14 +752,14 @@ window.DATA = (() => {
     },
     {
       id: 'pallof', name: 'Press Pallof con banda', zones: ['core'], pattern: 'core-antirot',
-      equip: ['bandas'], anchor: 'medio', level: 1, type: 'reps', reps: '10 (2 s)', perSide: true, sets: 2, rest: 30,
+      equip: ['bandas'], anchor: 'medio', band: 0, bandMax: 2, level: 1, type: 'reps', reps: '10 (2 s)', perSide: true, sets: 2, rest: 30,
       why: 'Entrena al abdomen a resistir giros, que es su función real a la hora de proteger la espalda.',
       daily: 'Abrir una puerta pesada, empujar el carro con una mano o cualquier fuerza que intente girarte.',
       steps: [
-        'Ponte de lado a la puerta, con la banda anclada a la altura del pecho.',
-        'Agárrala con las dos manos pegadas al esternón y sepárate hasta notar tensión.',
-        'Empuja las manos al frente sin dejar que la banda te gire y aguanta 2 segundos.',
-        'Vuelve al pecho. Termina un lado y cambia.',
+        "Sujeta una punta de la banda al anclaje, a la altura del pecho. Ponte de lado a la puerta.",
+        "Coge la otra punta con las dos manos, sin asas, pegadas al esternón. Sepárate de la puerta hasta notar tensión.",
+        "Empuja las manos al frente sin dejar que la banda te gire y aguanta 2 segundos.",
+        "Vuelve al pecho. Termina un lado y cambia.",
       ],
       feel: 'El abdomen, sobre todo los laterales.',
       mistakes: ['Dejar que el tronco gire.', 'Ponerte demasiado lejos (demasiada tensión).'],
@@ -778,14 +850,14 @@ window.DATA = (() => {
     },
     {
       id: 'isquio-banda', name: 'Estiramiento de isquios con banda', zones: ['movilidad', 'piernas'], pattern: 'estiramiento',
-      equip: ['bandas'], level: 1, type: 'time', secs: 30, perSide: true, sets: 1, rest: 0,
+      equip: ['bandas'], band: 1, bandFixed: true, level: 1, type: 'time', secs: 30, perSide: true, sets: 1, rest: 0,
       why: 'Unos isquios (la parte de atrás del muslo) tensos limitan la cadera y obligan a la espalda a doblarse de más.',
       daily: 'Agacharte con más facilidad.',
       steps: [
-        'Boca arriba, con la banda en la planta de un pie.',
-        'Sube esa pierna estirada hasta notar tensión detrás del muslo.',
-        'La otra pierna, doblada con el pie apoyado o estirada en el suelo.',
-        'Respira y cambia de lado.',
+        "Boca arriba, mete la planta de un pie en una punta del lazo y coge la banda con las dos manos.",
+        "Sube esa pierna estirada hasta notar tensión detrás del muslo.",
+        "La otra pierna, doblada con el pie apoyado o estirada en el suelo.",
+        "Respira sin rebotar y cambia de lado.",
       ],
       feel: 'Estiramiento detrás del muslo.',
       mistakes: ['Tirar tanto que la rodilla se dobla.', 'Despegar la cadera del suelo.'],
@@ -883,5 +955,5 @@ window.DATA = (() => {
     3: { label: 'Con soltura', desc: 'Entreno a menudo y domino la técnica.' },
   };
 
-  return { EQUIP, ZONES, ANCHOR, EX, byId, FOCUS, WARMUP, LEVELS };
+  return { EQUIP, ZONES, BANDS, ANCHOR, EX, byId, FOCUS, WARMUP, LEVELS };
 })();
