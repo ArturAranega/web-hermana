@@ -14,7 +14,7 @@
     seen: {}, weights: {}, plan: {}, history: [],
     last: { focus: null, minutes: 30 },
     draft: null, run: null,
-    stats: {}, program: null, saved: [], giftSeen: false, installHint: true, bands: {}, matSeen: false,
+    stats: {}, program: null, saved: [], giftSeen: false, installHint: true, bands: {}, matSeen: false, backupN: 0, backupAsk: 0,
   };
   let S = load();
   function load() {
@@ -436,6 +436,8 @@
           <button class="saved-item" data-action="loadsaved" data-i="${i}"><span><strong>${esc(r.name)}</strong><small>${focusOf(r.focus).label} · ${r.items.length} ejercicios</small></span>${icon('chevron')}</button>
           <button class="icon-btn sm" data-action="delsaved" data-i="${i}" aria-label="Borrar ${esc(r.name)}">${icon('trash')}</button></li>`).join('')}</ul></section>` : ''}
       ${S.installHint && canInstall() ? `<div class="card tip install">${icon('info')}<p><strong>Ponla en tu pantalla de inicio.</strong> ${isIOS ? 'En iPhone, mejor antes de empezar: lo que guardes en el navegador no pasa a la app.' : 'Se abrirá como una app, a pantalla completa.'} <a href="#/ajustes">Cómo hacerlo</a></p><button class="icon-btn sm" data-action="hideinstall" aria-label="Ocultar aviso">${icon('close')}</button></div>` : ''}
+      ${S.history.length - Math.max(S.backupN, S.backupAsk) >= 8 ? `<section class="card tip">${icon('heart')}<div><p><strong>Guarda una copia de tu progreso.</strong> Solo está en este móvil: si lo pierdes o lo cambias, la necesitarás. Guárdala en tu nube o envíatela a ti misma.</p>
+        <div class="btn-row"><button class="btn secondary" data-action="export">Guardar copia</button><button class="btn text" data-action="backuplater">Más tarde</button></div></div></section>` : ''}
       <section class="mini-stats">
         <div><strong>${weekCount}</strong><span>sesiones esta semana${plannedWeek ? ` de ${plannedWeek} planificadas` : ''}</span></div>
         <div><strong>${S.history.length}</strong><span>sesiones en total</span></div>
@@ -1064,6 +1066,29 @@
   }
 
   // PROGRESO
+  // Primera y última marca de cada ejercicio con peso o banda
+  function gains() {
+    const g = {};
+    S.history.forEach(h => {
+      Object.entries(h.weights || {}).forEach(([id, v]) => { (g['w' + id] = g['w' + id] || { id, k: 'w', a: v, n: 0 }).z = v; g['w' + id].n++; });
+      Object.entries(h.bands || {}).forEach(([id, v]) => { (g['b' + id] = g['b' + id] || { id, k: 'b', a: v, n: 0 }).z = v; g['b' + id].n++; });
+    });
+    return Object.values(g).filter(x => byId[x.id] && x.n >= 2).sort((x, y) => (y.z > y.a) - (x.z > x.a) || y.n - x.n).slice(0, 8);
+  }
+  function gainsCard() {
+    const G = gains(); if (!G.length) return '';
+    const show = (x, v) => x.k === 'w' ? `${String(v).replace('.', ',')} kg` : bandTag(byId[x.id], v);
+    return `<section class="card"><h2 class="h3">De dónde partías y dónde estás</h2>
+      <ul class="gains">${G.map(x => `<li><strong>${esc(byId[x.id].name)}</strong><span>${x.a === x.z ? `${show(x, x.z)} <small>${x.n} sesiones</small>` : `${show(x, x.a)} <b aria-label="a">→</b> ${show(x, x.z)}`}</span></li>`).join('')}</ul></section>`;
+  }
+  function backCard() {
+    const B = S.history.filter(h => h.back).slice(-10); if (B.length < 2) return '';
+    const L = { nada: 'bien', leve: 'algo leve', molestia: 'molestias' }; const ok = B.filter(h => h.back === 'nada').length;
+    return `<section class="card"><h2 class="h3">Tu espalda</h2>
+      <p>Sin molestias en <strong>${ok} de tus últimas ${B.length}</strong> sesiones.</p>
+      <ol class="back-dots">${B.map(h => `<li class="${h.back}" aria-label="${esc(fmtDate(h.date.slice(0, 10)))}: ${L[h.back]}"></li>`).join('')}</ol>
+      <p class="back-key"><span class="nada">bien</span><span class="leve">algo leve</span><span class="molestia">molestias</span></p></section>`;
+  }
   function vProgreso() {
     const H = S.history;
     if (!H.length) return `<header class="page-head"><p class="eyebrow">Progreso</p><h1>Tu progreso</h1></header>
@@ -1097,6 +1122,7 @@
           ${weeks.map((w, i) => `<div class="bar ${i === 7 ? 'cur' : ''}"><span class="bv">${w.n || ''}</span><span class="bf" style="height:${(w.n / maxW) * 100}%"></span><small>${w.m.getDate()}/${w.m.getMonth() + 1}</small></div>`).join('')}
         </div>
       </section>
+      ${gainsCard()}${backCard()}
       ${Object.keys(zc).length ? `<section class="card">
         <h2 class="h3">Zonas trabajadas (últimos 30 días)</h2>
         <ul class="hbars">${Object.entries(zc).sort((a, b) => b[1] - a[1]).map(([z, n]) => `<li><span>${ZONES[z]}</span><span class="hb"><span style="transform:scaleX(${n / zmax})"></span></span><small>${n}</small></li>`).join('')}</ul>
@@ -1107,7 +1133,8 @@
           <div><strong>${focusOf(h.focus).label}</strong><small>${esc(fmtDate(h.date.slice(0, 10)))} · ${Math.round(h.duration / 60)} min · ${h.exercises.length} ejercicios</small></div>
           <div class="hist-tags">${h.effort ? `<span class="chip sm">${effortL[h.effort]}</span>` : ''}${h.back ? `<span class="chip sm ${h.back === 'molestia' ? 'warn' : ''}">${backL[h.back]}</span>` : ''}</div>
         </li>`).join('')}</ul>
-      </section>`;
+      </section>
+      <p class="fine">Esto es solo tuyo: se guarda en tu móvil y no lo ve nadie más.</p>`;
   }
 
   // AJUSTES
@@ -1143,7 +1170,7 @@
       </section>
       <section class="card">
         <h2 class="h3">Tus datos</h2>
-        <p class="muted">Todo se guarda en este dispositivo. Haz una copia si cambias de móvil o de navegador.</p>
+        <p class="muted">Son solo tuyos: se guardan en este móvil y no los ve nadie más. Si cambias de móvil, descarga una copia aquí y restáurala en el nuevo.${S.backupN ? ` Última copia: con ${S.backupN} de tus ${S.history.length} sesiones.` : ''}</p>
         <div class="btn-row">
           <button class="btn secondary" data-action="export">Descargar copia</button>
           <label class="btn secondary">Restaurar copia<input type="file" id="import" accept="application/json" hidden></label>
@@ -1416,9 +1443,11 @@
     zone(el) { lib.zone = el.dataset.v; rerender(); },
     goback() { history.length > 1 ? history.back() : (location.hash = '#/ejercicios'); },
     explain(el) { S.explain = el.dataset.v; save(); rerender(); },
-    export() {
-      saveFile(`mi-entreno-${today()}.json`, JSON.stringify(S, null, 2), 'application/json');
+    async export() {
+      const ok = await saveFile(`mi-entreno-${today()}.json`, JSON.stringify(S, null, 2), 'application/json');
+      if (ok) { S.backupN = S.backupAsk = S.history.length; save(); rerender(); }
     },
+    backuplater() { S.backupAsk = S.history.length; save(); rerender(); },
     reset() {
       if (confirm('Se borrarán tu historial, tu agenda y tus ajustes de este dispositivo. No se puede deshacer. ¿Seguro?')) {
         localStorage.removeItem(KEY); S = load(); welcomeStep = 0; pick = null; location.hash = '#/bienvenida'; route();
@@ -1482,11 +1511,12 @@
   async function saveFile(name, text, type) {
     const blob = new Blob([text], { type });
     if (isIOS) {
-      try { const f = new File([blob], name, { type }); if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return; } }
-      catch (e) { if (e?.name === 'AbortError') return; }
+      try { const f = new File([blob], name, { type }); if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return true; } }
+      catch (e) { if (e?.name === 'AbortError') return false; }
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    return true;
   }
 
   function downloadICS(d) {
@@ -1524,7 +1554,7 @@
     else if (t.id === 'mine') { lib.mine = t.checked; $('#lib').innerHTML = libItems(); }
     else if (t.id === 'import' && t.files[0]) {
       t.files[0].text().then(txt => {
-        try { const d = JSON.parse(txt); if (!d || !Array.isArray(d.history)) throw 0; S = Object.assign(structuredClone(DEFAULT), d); pick = null; save(); toast('Copia restaurada'); rerender(); }
+        try { const d = JSON.parse(txt); if (!d || !Array.isArray(d.history)) throw 0; S = Object.assign(structuredClone(DEFAULT), d); S.backupN = S.backupAsk = S.history.length; pick = null; save(); toast('Copia restaurada'); rerender(); }
         catch { toast('Ese archivo no es una copia válida'); }
       });
     }

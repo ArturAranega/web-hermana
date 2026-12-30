@@ -631,3 +631,18 @@ body.immersive .toast { bottom: calc(110px + var(--safe-b)); }
 .mat .card p + p, .mat .card ol + p { margin-top: var(--s3); }
 .mat .steps { gap: var(--s3); }
 .mat .video { margin-top: var(--s4); }
+
+/* ───────── Progreso: avances y espalda ───────── */
+.gains { list-style: none; margin: var(--s3) 0 0; padding: 0; }
+.gains li { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.gains li:first-child { border-top: 0; }
+.gains span { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gains b { color: var(--violet-600); }
+.gains small { color: var(--muted); }
+.back-dots { list-style: none; display: flex; gap: 8px; margin: var(--s3) 0; padding: 0; }
+.back-dots li { width: 20px; height: 20px; border-radius: 50%; }
+.back-dots .nada, .back-key .nada::before { background: var(--sage); }
+.back-dots .leve, .back-key .leve::before { background: #F0B27A; }
+.back-dots .molestia, .back-key .molestia::before { background: #B4481F; }
+.back-key { display: flex; gap: var(--s4); font-size: .8rem; color: var(--muted); }
+.back-key span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
